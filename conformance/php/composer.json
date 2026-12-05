@@ -1,0 +1,13 @@
+{
+    "name": "bowerbird-si/oxblade-directives-conformance",
+    "description": "The PHP oracle for oxblade-directives's conformance fixtures.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4",
+        "appstract/laravel-blade-directives": "1.14.0"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
