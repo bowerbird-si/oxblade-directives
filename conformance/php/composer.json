@@ -5,7 +5,8 @@
     "license": "MIT",
     "require": {
         "php": "^8.4",
-        "appstract/laravel-blade-directives": "1.14.0"
+        "appstract/laravel-blade-directives": "1.14.0",
+        "laravel/framework": "^13.0"
     },
     "config": {
         "sort-packages": true
