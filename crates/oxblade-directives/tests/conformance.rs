@@ -369,7 +369,7 @@ async fn dump_and_dd_show_php_s_behaviour_and_the_port_s() {
         .unwrap()
         .build();
     let html = debug.render_json("page", &json!({ "x": 1 })).unwrap();
-    assert!(html.starts_with("A\n<pre class=\"oxblade-dump\">1</pre>\nB"), "{html}");
+    assert_eq!(html, "A\n<pre class=\"oxblade-dump\">1</pre>B");
 }
 
 /// A Laravel for Rust application with the provider: one view that uses every directive renders
@@ -400,7 +400,7 @@ async fn the_provider_registers_every_directive() {
          @script let x; @endscript\n\
          @window('settings', {a: 1})\n\
          @inline('/views/head.html')\n\
-         @pushonce('js:demo')P@endpushonce\n\
+         @pushonce('js:demo') P @endpushonce\n\
          @stack('js')\n\
          @repeat(2){{ iteration }} @endrepeat\n\
          @dataAttributes({x: 1})\n\
@@ -413,6 +413,7 @@ async fn the_provider_registers_every_directive() {
     .unwrap();
     let app = Application::configure()
         .for_testing(root.path())
+        .with_config(|config, _| config.app.debug = true)
         .with_providers(|providers| {
             providers.add(BladeDirectivesServiceProvider::new());
             providers.add(BladeServiceProvider::new(|_| BladeEngine::new()));
@@ -427,19 +428,21 @@ async fn the_provider_registers_every_directive() {
             });
         })
         .create();
-    let html = app.get(ROUTE).await.text();
-    for expected in [
-        "A\nB\nC\nD\nE\nF\nG\nH\n",
-        "<script src=\"/js/app.js?id=abc123\"></script>\n",
-        "<link rel=\"stylesheet\" href=\"/css/app.css\">\n<style> body {} </style>\n",
-        "<script> let x; </script>\n<script>\nwindow.settings = {\"a\":1};\n</script>\n/* /views/head.html */\n<meta charset=\"utf-8\">\n\n",
-        "P\n0 1 \ndata-x=\"1\"2a<br />\nbfoo_bar foo-bar fooBar\n",
-        "<i class=\"fa fa-user big\"></i> <i class=\"fad fa-u \"></i> <i class=\"fas fa-u \"></i> \
-         <i class=\"far fa-u \"></i> <i class=\"fal fa-u \"></i> <i class=\"fab fa-u \"></i> \
-         <i class=\"mdi mdi-u \"></i> <i class=\"glyphicons glyphicons-u \"></i> <i class=\"bi bi-u \"></i>\n",
-        "yesno",
-    ] {
-        assert!(html.contains(expected), "missing {expected:?} in\n{html}");
-    }
+    let response = app.get(ROUTE).await;
+    let html = response.text();
+    assert_eq!(response.status().as_u16(), 200, "{html}");
+    let expected = "A B C D E F G H \
+        <script src=\"/js/app.js?id=abc123\"></script>\n\
+        <link rel=\"stylesheet\" href=\"/css/app.css\">\n\
+        <style> body {} </style>\n\
+        <script src=\"/js/app.js\"></script>\n\
+        <script> let x; </script>\n\
+        <script>\nwindow.settings = {\"a\":1};\n</script>\n\
+        /* /views/head.html */\n<meta charset=\"utf-8\">\n\n P 0 1 data-x=\"1\"2a<br />\nbfoo_bar foo-bar fooBar\
+        <i class=\"fa fa-user big\"></i> <i class=\"fad fa-u \"></i> <i class=\"fas fa-u \"></i> \
+        <i class=\"far fa-u \"></i> <i class=\"fal fa-u \"></i> <i class=\"fab fa-u \"></i> \
+        <i class=\"mdi mdi-u \"></i> <i class=\"glyphicons glyphicons-u \"></i> <i class=\"bi bi-u \"></i>\n\
+        yesno";
+    assert_eq!(html, expected);
     app.command("blade:check").await.assert_successful();
 }

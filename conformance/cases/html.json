@@ -21,7 +21,7 @@
     { "id": "style-block-same-line", "php": "A @style x @endstyle\nB", "rust": "A @style x @endstyle\nB", "data": {} },
     { "id": "style-block-spaces", "php": "A\n@style   \n x \n@endstyle  \nB", "rust": "A\n@style   \n x \n@endstyle  \nB", "data": {} },
     { "id": "style-block-end-of-file", "php": "A @style x @endstyle", "rust": "A @style x @endstyle", "data": {} },
-    { "id": "style-core-directive", "php": "A\n@style(['a' => true])\nB", "rust": "A\n@style({a: true})\nB", "data": {}, "rust_error": "stylesheet path", "difference": "style-replaces-core" },
+    { "id": "style-core-directive", "php": "A\n@style(['a' => true])\nB", "rust": "A\n@style({a: true})\nB", "data": {}, "rust_error": "cannot be converted to a string", "difference": "style-replaces-core" },
     { "id": "style-dynamic", "php": "A\n@style(asset('/css/app.css'))\nB", "rust": null, "difference": "evaluated-arguments", "data": {} },
 
     { "id": "script-source", "php": "A\n@script('/js/app.js')\nB", "rust": "A\n@script('/js/app.js')\nB", "data": {} },

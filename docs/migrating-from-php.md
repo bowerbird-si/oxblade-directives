@@ -51,7 +51,7 @@ A variable that the view doesn't receive fails the render here, where `@istrue($
 | `@dataAttributes(['testing' => 123])` | `@dataAttributes({testing: 123})` |
 | `@count([1, 2, 3])` | `@count([1, 2, 3])` |
 | `@count($items)` | `@count(items)`: works here; PHP failed |
-| `@nl2br($notes)` | `@nl2br(notes)`: inserts `<br />` here; PHP printed the text unchanged |
+| `@nl2br($notes)` | `@nl2br(notes)`; the input is escaped here, where PHP printed it raw |
 | `@snake('fooBar')` | `@snake('fooBar')` |
 | `@snake($name)` | `@snake(name)`: converts here; PHP printed the name unchanged |
 | `@kebab('fooBar')`, `@camel('foo_bar')` | the same |

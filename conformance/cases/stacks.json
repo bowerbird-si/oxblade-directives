@@ -3,10 +3,10 @@
     { "id": "pushonce-once", "php": "A\n@pushonce('js:foobar')\n<script>1</script>\n@endpushonce\n@pushonce('js:foobar')\n<script>2</script>\n@endpushonce\nC\n@stack('js')D", "rust": "A\n@pushonce('js:foobar')\n<script>1</script>\n@endpushonce\n@pushonce('js:foobar')\n<script>2</script>\n@endpushonce\nC\n@stack('js')D", "data": {} },
     { "id": "pushonce-dash-and-underscore", "php": "A\n@pushonce('a-b:c')\nX\n@endpushonce\n@pushonce('a_b:c')\nY\n@endpushonce\nC\n@stack('a-b')|@stack('a_b')D", "rust": "A\n@pushonce('a-b:c')\nX\n@endpushonce\n@pushonce('a_b:c')\nY\n@endpushonce\nC\n@stack('a-b')|@stack('a_b')D", "data": {} },
     { "id": "pushonce-three-segments", "php": "A\n@pushonce('a:b:c')\nX\n@endpushonce\n@pushonce('a:b:d')\nY\n@endpushonce\nC\n@stack('a')D", "rust": "A\n@pushonce('a:b:c')\nX\n@endpushonce\n@pushonce('a:b:d')\nY\n@endpushonce\nC\n@stack('a')D", "data": {} },
-    { "id": "pushonce-spaces-inside", "php": "A\n@pushonce( 'js:foobar' )\nX\n@endpushonce\nB\n@stack('js')", "rust": "A\n@pushonce( 'js:foobar' )\nX\n@endpushonce\nB\n@stack('js')", "data": {} },
+    { "id": "pushonce-spaces-inside", "php": "A\n@pushonce( 'js:spaced' )\nX\n@endpushonce\nB\n@stack('js')", "rust": "A\n@pushonce( 'js:spaced' )\nX\n@endpushonce\nB\n@stack('js')", "data": {} },
     { "id": "pushonce-same-group-two-stacks", "php": "A\n@pushonce('js:shared')\nJ\n@endpushonce\n@pushonce('css:shared')\nC\n@endpushonce\nB\n@stack('js')|@stack('css')", "rust": "A\n@pushonce('js:shared')\nJ\n@endpushonce\n@pushonce('css:shared')\nC\n@endpushonce\nB\n@stack('js')|@stack('css')", "data": {} },
     { "id": "pushonce-without-colon", "php": "A\n@pushonce('js')\nX\n@endpushonce\nB", "rust": "A\n@pushonce('js')\nX\n@endpushonce\nB", "data": {}, "rust_out": "A\nB", "difference": "pushonce-one-argument" },
-    { "id": "pushonce-double-quoted", "php": "A\n@pushonce(\"js:foobar\")\nX\n@endpushonce\nB\n@stack('js')", "rust": "A\n@pushonce(\"js:foobar\")\nX\n@endpushonce\nB\n@stack('js')", "data": {} },
+    { "id": "pushonce-double-quoted", "php": "A\n@pushonce(\"js:quoted\")\nX\n@endpushonce\nB\n@stack('js')", "rust": "A\n@pushonce(\"js:quoted\")\nX\n@endpushonce\nB\n@stack('js')", "data": {} },
 
     { "id": "repeat-three", "php": "A\n@repeat(3)\n Iteration #{{ $iteration }}\n@endrepeat\nB", "rust": "A\n@repeat(3)\n Iteration #{{ iteration }}\n@endrepeat\nB", "data": {} },
     { "id": "repeat-fraction", "php": "A\n@repeat(2.9){{ $iteration }} @endrepeat\nB", "rust": "A\n@repeat(2.9){{ iteration }} @endrepeat\nB", "data": {} },
@@ -14,7 +14,7 @@
     { "id": "repeat-negative", "php": "A\n@repeat(-1)x @endrepeat\nB", "rust": "A\n@repeat(-1)x @endrepeat\nB", "data": {} },
     { "id": "repeat-zero", "php": "A\n@repeat(0)x @endrepeat\nB", "rust": "A\n@repeat(0)x @endrepeat\nB", "data": {} },
     { "id": "repeat-dynamic", "php": "A\n@repeat($n){{ $iteration }} @endrepeat\nB", "rust": "A\n@repeat(n){{ iteration }} @endrepeat\nB", "data": { "n": 2 } },
-    { "id": "repeat-nested", "php": "A\n@repeat(2)o{{ $iteration }} @repeat(2)i{{ $iteration }} @endrepeat @endrepeat\nB", "rust": "A\n@repeat(2)o{{ iteration }} @repeat(2)i{{ iteration }} @endrepeat @endrepeat\nB", "data": {}, "rust_out": "A\no0 i0 i1  o1 i0 i1  \nB", "difference": "repeat-scoped" },
+    { "id": "repeat-nested", "php": "A\n@repeat(2)o{{ $iteration }} @repeat(2)i{{ $iteration }} @endrepeat @endrepeat\nB", "rust": "A\n@repeat(2)o{{ iteration }} @repeat(2)i{{ iteration }} @endrepeat @endrepeat\nB", "data": {}, "rust_out": "A\no0 i0 i1  o1 i0 i1  B", "difference": "repeat-scoped" },
     { "id": "repeat-iteration-after-the-loop", "php": "A\n@repeat(2)x @endrepeat\n{{ $iteration }}\nB", "rust": "A\n@repeat(2)x @endrepeat\n{{ iteration }}\nB", "data": {}, "rust_error": "undefined variable", "difference": "repeat-scoped" }
   ]
 }

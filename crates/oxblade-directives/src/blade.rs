@@ -157,26 +157,29 @@ fn tags<L: Loader>(
         .tag("window", &[TypeDesc::String, TypeDesc::Any], html(window))?
         .tag("inline", &[TypeDesc::String], inline)?
         .tag("directives::mixtag", &[TypeDesc::String], mixtag)?;
-    ICONS.into_iter().try_fold(blade, |blade, (name, prefix)| {
-        blade.tag(
-            name,
-            &[TypeDesc::String, optional_string()],
-            html(move |args| icon(name, prefix, args)),
-        )
-    })
+    ICONS
+        .into_iter()
+        .try_fold(blade, |blade, (name, class, prefix)| {
+            blade.tag(
+                name,
+                &[TypeDesc::String, optional_string()],
+                html(move |args| icon(name, class, prefix, args)),
+            )
+        })
 }
 
-/// `@fa` and its siblings, each with the class prefix of its icon font.
-const ICONS: [(&str, &str); 9] = [
-    ("bi", "bi"),
-    ("fa", "fa"),
-    ("fab", "fab"),
-    ("fad", "fad"),
-    ("fal", "fal"),
-    ("far", "far"),
-    ("fas", "fas"),
-    ("glyph", "glyphicons"),
-    ("mdi", "mdi"),
+/// `@fa` and its siblings: the directive, the class of its icon font, and the prefix of its icon
+/// names. The Font Awesome variants all use `fa-` names.
+const ICONS: [(&str, &str, &str); 9] = [
+    ("bi", "bi", "bi"),
+    ("fa", "fa", "fa"),
+    ("fab", "fab", "fa"),
+    ("fad", "fad", "fa"),
+    ("fal", "fal", "fa"),
+    ("far", "far", "fa"),
+    ("fas", "fas", "fa"),
+    ("glyph", "glyphicons", "glyphicons"),
+    ("mdi", "mdi", "mdi"),
 ];
 
 /// The directive's parameters; it writes its own output.
@@ -294,7 +297,7 @@ fn is_identifier(name: &str) -> bool {
 
 /// PHP's `@fa('name', 'class')`: `<i class="fa fa-name class"></i>`. A missing class leaves the
 /// space before it, as in PHP.
-fn icon(name: &str, prefix: &str, args: &[Value<'_>]) -> Result<String> {
+fn icon(name: &str, class: &str, prefix: &str, args: &[Value<'_>]) -> Result<String> {
     if args.len() > 2 {
         return Err(arity(name, "an icon name and an optional class", args.len()));
     }
@@ -303,7 +306,7 @@ fn icon(name: &str, prefix: &str, args: &[Value<'_>]) -> Result<String> {
         None => Ok(String::new()),
     };
     Ok(format!(
-        "<i class=\"{prefix} {prefix}-{} {}\"></i>",
+        "<i class=\"{class} {prefix}-{} {}\"></i>",
         e(&text(0)?),
         e(&text(1)?)
     ))
@@ -372,8 +375,11 @@ fn count(value: &Value<'_>) -> Result<i64> {
 
 /// PHP's `@kebab`, `@snake` and `@camel` with the value of their argument.
 fn case(name: &str, args: DirectiveArgs<'_, '_>) -> Result<String> {
-    let value = php::strval(args.get(0).map_err(|_| arity(name, "one string", 0))?)?;
-    call(name, Value::string(value))?.display()
+    let value = args.get(0).map_err(|_| arity(name, "one string", 0))?;
+    // The case functions are methods of a string in the template language.
+    let converted = library::method(name, &Value::string(php::strval(value)?), Vec::new())
+        .ok_or_else(|| fault(format!("{name} is unavailable")))??;
+    converted.display()
 }
 
 /// Calls a built-in template function.

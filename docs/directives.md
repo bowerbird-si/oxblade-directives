@@ -234,7 +234,11 @@ The PHP package's README calls this directive `@data`; the name it registers is 
 `@count` prints the number of entries of a list or a map.
 
 ```blade
-{{ count(items) }} emails
+<p>@count(items) emails</p>
+```
+
+```html
+<p>3 emails</p>
 ```
 
 ### `@nl2br`

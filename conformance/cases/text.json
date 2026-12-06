@@ -6,7 +6,7 @@
     { "id": "data-attributes-empty", "php": "A\n@dataAttributes([])\nB", "rust": "A\n@dataAttributes([])\nB", "data": {} },
     { "id": "data-attributes-several", "php": "A\n@dataAttributes(['testing' => 123, 'b' => 'x'])\nB", "rust": "A\n@dataAttributes({testing: 123, b: 'x'})\nB", "data": {} },
     { "id": "data-attributes-unescaped", "php": "A\n@dataAttributes(['b' => 'x<y'])\nB", "rust": "A\n@dataAttributes({b: 'x<y'})\nB", "data": {}, "rust_out": "A\ndata-b=\"x&lt;y\"B", "difference": "escaping" },
-    { "id": "data-attributes-dynamic", "php": "A\n@dataAttributes($attributes)\nB", "rust": "A\n@dataAttributes(attributes)\nB", "data": { "attributes": { "id": 7 } }, "rust_out": "A\ndata-id=\"7\"B", "difference": "evaluated-arguments" },
+    { "id": "data-attributes-dynamic", "php": "A\n@dataAttributes($attributes)\nB", "rust": "A\n@dataAttributes(attributes)\nB", "data": { "attributes": { "id": 7 } } },
 
     { "id": "count-list", "php": "A\n@count([1,2,3])\nB", "rust": "A\n@count([1,2,3])\nB", "data": {} },
     { "id": "count-empty-list", "php": "A\n@count([])\nB", "rust": "A\n@count([])\nB", "data": {} },
@@ -15,7 +15,7 @@
 
     { "id": "nl2br", "php": "A\n@nl2br(\"foo\\n bar\\r\\n baz\\n\")\nB", "rust": "A\n@nl2br(\"foo\\n bar\\r\\n baz\\n\")\nB", "data": {} },
     { "id": "nl2br-html", "php": "A\n@nl2br('<b>x</b>')\nB", "rust": "A\n@nl2br('<b>x</b>')\nB", "data": {}, "rust_out": "A\n&lt;b&gt;x&lt;/b&gt;B", "difference": "escaping" },
-    { "id": "nl2br-dynamic", "php": "A\n@nl2br($s)\nB", "rust": "A\n@nl2br(s)\nB", "data": { "s": "a\nb" }, "rust_out": "A\na<br />\nbB", "difference": "evaluated-arguments" },
+    { "id": "nl2br-dynamic", "php": "A\n@nl2br($s)\nB", "rust": "A\n@nl2br(s)\nB", "data": { "s": "a\nb" } },
 
     { "id": "snake", "php": "A\n@snake('fooBar')\nB", "rust": "A\n@snake('fooBar')\nB", "data": {} },
     { "id": "kebab", "php": "A\n@kebab('foo bar')\nB", "rust": "A\n@kebab('foo bar')\nB", "data": {} },
