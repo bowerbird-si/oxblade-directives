@@ -1,21 +1,24 @@
 //! Compile-time rewrites for the directive forms one oxblade registration can't express.
 //!
-//! The PHP package compiles a directive to PHP code, so one name can be a block, an inline echo
-//! or a tag depending on its arguments. A precompiler gives the templates the same forms:
+//! The PHP package compiles a directive to PHP source, so one name can be a block, an inline echo
+//! or a tag depending on its arguments. A precompiler moves those forms to a name that can:
 //!
 //! | Template | Rewritten to | Because |
 //! | --- | --- | --- |
-//! | `@istrue($v, 'x')` | `@istrue($v){{ 'x' }}@endistrue` | the two-argument form echoes its second argument |
-//! | `@mix('/css/app.css')` | `{{ mix_tag('/css/app.css') }}` | the tag keeps the newline after it, a URL doesn't |
-//! | `@pushonce('js:foobar')` | `@pushonce('js', 'foobar')` | oxblade's `@pushonce` takes the stack and the key apart |
+//! | `@istrue($v, 'x')` | `@directives::istrue($v, 'x')` | a template directive expands to the block and the echo |
+//! | `@mix('/css/app.css')` | `@directives::mixtag('/css/app.css')` | the tag keeps the newline after it, a URL doesn't |
+//! | `@pushonce('js:foobar')` | `@pushonce('js:foobar', '__pushonce_js_foobar')` | oxblade's once key needs both the stack and the group |
 //! | `@routeis('admin.*')` | `@if (route_is('admin.*'))` | a condition that reads the current route |
 //! | `@routeisnot('p')` | `@unless (route_is('p'))` | same |
-//! | `@haserror('email')` | `@if (is_some(error('email')))` | a condition that reads the error bag |
+//! | `@haserror('email')` | `@if (error('email').is_some())` | a condition that reads the error bag |
 //!
-//! Every rewrite stays on its line, so diagnostics keep their line numbers. The scanner follows
-//! Blade's rules for finding a directive: an `@` after a letter, digit or underscore is text,
-//! `@@name` is an escaped literal, the name is case-sensitive, and its arguments end at the
-//! parenthesis that closes the one after the name.
+//! Names under `directives::` belong to this package. Every rewrite stays on its line, so
+//! diagnostics keep their line numbers. The scanner follows Blade's rules for finding a directive:
+//! an `@` after a letter, digit or underscore is text, `@@name` is an escaped literal, the name is
+//! case-sensitive, and its arguments end at the parenthesis that closes the one after the name.
+
+/// The namespace of the directive and helper names this package generates.
+pub(crate) const INTERNAL: &str = "directives::";
 
 /// Rewrites every directive form that needs it. Sources without them are returned unchanged.
 pub(crate) fn rewrite(source: &str) -> String {
@@ -41,13 +44,8 @@ pub(crate) fn rewrite(source: &str) -> String {
     out
 }
 
-/// The inline-echo directives, each with the name that closes the block they become.
-const INLINE_ECHO: [(&str, &str); 4] = [
-    ("istrue", "endistrue"),
-    ("isfalse", "endisfalse"),
-    ("isnull", "endisnull"),
-    ("isnotnull", "endisnotnull"),
-];
+/// The directives whose two-argument form echoes the second argument.
+const INLINE_ECHO: [&str; 4] = ["istrue", "isfalse", "isnull", "isnotnull"];
 
 /// Every directive name this precompiler decides about.
 const NAMES: [&str; 12] = [
@@ -78,17 +76,17 @@ struct Arguments<'s> {
 fn rewrite_directive(directive: &Directive<'_>) -> Option<String> {
     let name = directive.name;
     let trimmed = directive.args.map(|args| php_trim(args.text));
-    if let Some((_, end)) = INLINE_ECHO.iter().find(|(inline, _)| *inline == name) {
-        let mut parts = split_args(trimmed?).into_iter().map(php_trim);
-        let value = parts.next()?;
-        let echo = parts.next()?;
-        return Some(format!("@{name}({value}){{{{ {echo} }}}}@{end}"));
+    if INLINE_ECHO.contains(&name) {
+        let args = trimmed?;
+        // The template directive splits the arguments as expressions; a comma at the top level
+        // is what tells the inline form from the block.
+        return (split_args(args).len() >= 2).then(|| format!("@{INTERNAL}{name}({args})"));
     }
     match name {
         "mix" => {
             let expression = trimmed?;
             (expression.ends_with(".css'") || expression.ends_with(".js'"))
-                .then(|| format!("{{{{ mix_tag({expression}) }}}}"))
+                .then(|| format!("@{INTERNAL}mixtag({expression})"))
         }
         "pushonce" => trimmed.and_then(pushonce),
         "routeis" => Some(format!("@if (route_is({}))}", trimmed.unwrap_or_default())),
@@ -96,7 +94,7 @@ fn rewrite_directive(directive: &Directive<'_>) -> Option<String> {
         "routeisnot" => Some(format!("@unless (route_is({}))}", trimmed.unwrap_or_default())),
         "endrouteisnot" => Some("@endunless".to_owned()),
         "haserror" => Some(format!(
-            "@if (is_some(error({})))",
+            "@if (error({}).is_some())",
             trimmed.unwrap_or_default()
         )),
         "endhaserror" => Some("@endif".to_owned()),
@@ -104,25 +102,32 @@ fn rewrite_directive(directive: &Directive<'_>) -> Option<String> {
     }
 }
 
-/// Splits `'stack:group'` into oxblade's `@pushonce('stack', 'group')`.
+/// Rewrites PHP's `@pushonce('stack:group')` as oxblade's `@pushonce('stack', 'key')`.
+///
+/// PHP keys the group on the stack and the group name together, reading `-` as `_`; oxblade keys
+/// on its second argument alone. The key carries both parts, so `js:shared` and `css:shared` are
+/// two groups, as in PHP.
 fn pushonce(expression: &str) -> Option<String> {
-    let mut parts = split_args(expression);
-    if parts.len() != 1 {
+    if split_args(expression).len() != 1 {
         return None;
     }
-    let literal = php_trim(parts.pop()?);
-    let quote @ (b'\'' | b'"') = *literal.as_bytes().first()? else {
+    let quote @ (b'\'' | b'"') = *expression.as_bytes().first()? else {
         return None;
     };
-    if !literal.as_bytes().ends_with(&[quote]) || literal.len() < 2 {
+    if !expression.as_bytes().ends_with(&[quote]) || expression.len() < 2 {
         return None;
     }
-    let inner = &literal[1..literal.len() - 1];
+    let inner = &expression[1..expression.len() - 1];
     let (stack, rest) = inner.split_once(':')?;
     // PHP's `list()` keeps the first two segments.
     let group = rest.split(':').next()?;
-    let plain = |part: &str| !part.bytes().any(|byte| byte == quote || byte == b'\\');
-    (plain(stack) && plain(group)).then(|| format!("@pushonce('{stack}', '{group}')"))
+    let key = format!(
+        "__pushonce_{}_{}",
+        stack.replace('-', "_"),
+        group.replace('-', "_")
+    );
+    let plain = |part: &str| !part.bytes().any(|byte| byte == b'\'' || byte == b'\\');
+    plain(&key).then(|| format!("@pushonce({expression}, '{key}')"))
 }
 
 /// Finds the next directive this precompiler decides about, at or after `from`.
@@ -219,12 +224,11 @@ fn close_paren(bytes: &[u8], open: usize) -> Option<usize> {
     None
 }
 
-/// Splits arguments at the commas outside brackets, quoted text and comments.
-fn split_args(text: &str) -> Vec<&str> {
+/// Counts the commas outside brackets, quoted text and comments.
+fn top_level_commas(text: &str) -> usize {
     let bytes = text.as_bytes();
-    let mut parts = Vec::new();
     let mut depth = 0usize;
-    let mut start = 0;
+    let mut commas = 0usize;
     let mut at = 0;
     while at < bytes.len() {
         match bytes[at] {
@@ -246,15 +250,13 @@ fn split_args(text: &str) -> Vec<&str> {
                 at += 1;
             }
             b',' if depth == 0 => {
-                parts.push(&text[start..at]);
+                commas += 1;
                 at += 1;
-                start = at;
             }
             _ => at += 1,
         }
     }
-    parts.push(&text[start..]);
-    parts
+    commas
 }
 
 /// Returns the position after the quoted text that starts with the quote at `at`.
@@ -303,26 +305,26 @@ mod tests {
     }
 
     #[test]
-    fn inline_echo_forms_become_a_block() {
+    fn the_inline_echo_form_takes_the_package_s_name() {
         assert_eq!(
             rewrite("A @istrue($v, 'x')\nB"),
-            "A @istrue(v){{ 'x' }}@endistrue\nB"
+            "A @directives::istrue($v, 'x')\nB"
         );
         assert_eq!(
             rewrite("@isnull( v , name )"),
-            "@isnull(v){{ name }}@endisnull"
+            "@directives::isnull(v , name)"
         );
         assert_eq!(
             rewrite("@isnotnull($v, items.len(), 'ignored')"),
-            "@isnotnull(v){{ items.len() }}@endisnotnull"
+            "@directives::isnotnull($v, items.len(), 'ignored')"
         );
         assert_eq!(
             rewrite("@isfalse($v, f(1, [2, 3]))"),
-            "@isfalse(v){{ f(1, [2, 3]) }}@endisfalse"
+            "@directives::isfalse($v, f(1, [2, 3]))"
         );
         assert_eq!(
             rewrite("@istrue($v, \"a, b\")"),
-            "@istrue(v){{ \"a, b\" }}@endistrue"
+            "@directives::istrue($v, \"a, b\")"
         );
     }
 
@@ -332,29 +334,37 @@ mod tests {
         same("@isnull($v)");
         same("@isnull()");
         same("@istrue");
+        same("@istrue(f(1, 2))");
     }
 
     #[test]
-    fn mix_tags_become_an_echo_that_keeps_the_newline() {
+    fn mix_tags_take_the_package_s_name() {
         assert_eq!(
             rewrite("@mix('/css/app.css')"),
-            "{{ mix_tag('/css/app.css') }}"
+            "@directives::mixtag('/css/app.css')"
         );
         assert_eq!(
             rewrite("@mix( '/js/app.js' )\n"),
-            "{{ mix_tag('/js/app.js') }}\n"
+            "@directives::mixtag('/js/app.js')\n"
         );
         same("@mix(\"/css/app.css\")\n");
         same("@mix($path)\n");
     }
 
     #[test]
-    fn pushonce_splits_the_literal() {
+    fn pushonce_gets_a_key_with_the_stack_and_the_group() {
         assert_eq!(
             rewrite("@pushonce('js:foobar')"),
-            "@pushonce('js', 'foobar')"
+            "@pushonce('js:foobar', '__pushonce_js_foobar')"
         );
-        assert_eq!(rewrite("@pushonce(\"a:b:c\")"), "@pushonce('a', 'b')");
+        assert_eq!(
+            rewrite("@pushonce(\"a:b:c\")"),
+            "@pushonce(\"a:b:c\", '__pushonce_a_b')"
+        );
+        assert_eq!(
+            rewrite("@pushonce( 'a-b:c' )"),
+            "@pushonce('a-b:c', '__pushonce_a_b_c')"
+        );
         same("@pushonce('a', 'b')");
         same("@pushonce('js')");
         same("@pushonce($name)");
@@ -369,7 +379,7 @@ mod tests {
         assert_eq!(rewrite("@endrouteisnot"), "@endunless");
         assert_eq!(
             rewrite("@haserror('email')"),
-            "@if (is_some(error('email')))"
+            "@if (error('email').is_some())"
         );
         assert_eq!(rewrite("@endhaserror"), "@endif");
         assert_eq!(rewrite("@routeis ('a')"), "@if (route_is('a'))");
@@ -378,11 +388,11 @@ mod tests {
 
     #[test]
     fn quoted_and_nested_parentheses_stay_inside_the_arguments() {
-        assert_eq!(rewrite("@routeis('a)')"), "@if (route_is('a)))");
+        assert_eq!(rewrite("@routeis('a)')"), "@if (route_is('a)'))");
         assert_eq!(rewrite("@routeis ('a') "), "@if (route_is('a')) ");
         assert_eq!(
             rewrite("@haserror(f(\"x)\"))"),
-            "@if (is_some(error(f(\"x)\"))))"
+            "@if (error(f(\"x)\")).is_some())"
         );
     }
 
@@ -396,15 +406,28 @@ mod tests {
         same("mail@example.com @click");
         same("@routeisx('a')");
         same("@unknown @routeis");
+        same("@directives::istrue($v, 'x')");
     }
 
     #[test]
-    fn a_rewrite_stays_on_its_line() {
-        let source = "a\n@routeis('a') b\n@istrue($v, 'x')\nc";
-        let rewritten = rewrite(source);
+    fn a_rewrite_keeps_its_neighbours_and_its_line() {
         assert_eq!(
-            rewritten.matches('\n').count(),
-            source.matches('\n').count()
+            rewrite("@istrue($v, 'x')tail\n@endistrue"),
+            "@directives::istrue($v, 'x')tail\n@endistrue"
+        );
+        assert_eq!(
+            rewrite("@istrue($v, 'x') (note)"),
+            "@directives::istrue($v, 'x') (note)"
+        );
+        let source = "a\r\n@routeis('a') b\r\n@istrue($v, 'x')\r\nc";
+        assert_eq!(
+            rewrite(source),
+            "a\r\n@if (route_is('a')) b\r\n@directives::istrue($v, 'x')\r\nc"
+        );
+        let multiline = "@istrue($v,\n  'x')\n";
+        assert_eq!(
+            rewrite(multiline),
+            "@directives::istrue($v,\n  'x')\n"
         );
     }
 

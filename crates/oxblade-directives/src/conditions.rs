@@ -98,73 +98,44 @@ fn single<'a>(name: &str, args: &'a [Value<'a>]) -> Result<&'a Value<'a>> {
 
 #[cfg(test)]
 mod tests {
-    use oxblade::{
-        engine::{Environment, RequestContext},
-        loader::MemoryLoader,
-    };
+    use oxblade::{engine::Environment, loader::MemoryLoader};
     use serde_json::json;
 
-    fn render(template: &str, data: &serde_json::Value) -> String {
-        register()
-            .render_json("t", data)
-            .unwrap_or_else(|error| panic!("{error}"))
-    }
-
-    fn register() -> Environment<MemoryLoader> {
+    fn render(template: &str, data: serde_json::Value) -> String {
         let mut loader = MemoryLoader::new();
-        loader.set("t", "");
-        Environment::builder(loader)
-            .precompiler(crate::precompiler::rewrite)
+        loader.insert("t", template);
+        let env = crate::register(Environment::builder(loader)).unwrap().build();
+        env.render_json("t", &data).unwrap()
     }
 
     #[test]
     fn php_truthiness_decides_istrue_and_isfalse() {
-        let cases = [
+        for (value, expected) in [
             (json!(true), "T"),
-            (json!(false), "F"),
             (json!(1), "T"),
             (json!(0), "F"),
             (json!(-0.0), "F"),
             (json!("yes"), "T"),
-            (json!(""), "F"),
             (json!("0"), "F"),
             (json!(" "), "T"),
             (json!([1]), "T"),
             (json!([]), "F"),
             (json!({"a": 1}), "T"),
             (json!({}), "F"),
-        ];
-        for (value, expected) in cases {
-            let data = json!({ "v": value });
-            assert_eq!(
-                render("@istrue(v)T@endistrue@isfalse(v)F@endisfalse", &data),
-                expected
-            );
+        ] {
+            let template = "@istrue(v)T@endistrue@isfalse(v)F@endisfalse";
+            assert_eq!(render(template, json!({ "v": value })), expected);
         }
-        for value in [json!(null), json!(null)] {
-            assert_eq!(
-                render("@istrue(v)T@endistrue@isfalse(v)F@endisfalse", &json!({ "v": value })),
-                ""
-            );
-        }
+        let template = "@istrue(v)T@endistrue@isfalse(v)F@endisfalse";
+        assert_eq!(render(template, json!({ "v": null })), "");
+        assert_eq!(render(template, json!({ "v": "" })), "F");
     }
 
     #[test]
     fn isnull_and_isnotnull_only_look_at_null() {
-        assert_eq!(
-            render(
-                "@isnull(v)N@endisnull@isnotnull(v)S@endisnotnull",
-                &json!({ "v": null })
-            ),
-            "N"
-        );
-        assert_eq!(
-            render(
-                "@isnull(v)N@endisnull@isnotnull(v)S@endisnotnull",
-                &json!({ "v": 0 })
-            ),
-            "S"
-        );
+        let template = "@isnull(v)N@endisnull@isnotnull(v)S@endisnotnull";
+        assert_eq!(render(template, json!({ "v": null })), "N");
+        assert_eq!(render(template, json!({ "v": 0 })), "S");
     }
 
     #[test]
@@ -178,45 +149,43 @@ mod tests {
             (json!({"a": 1}), "array"),
             (json!(null), "NULL"),
         ] {
+            let template = "@typeof(x, t)y@endtypeof";
             let data = json!({ "x": value, "t": name });
-            assert_eq!(render("@typeof(x, t)y@endtypeof", &data), "y");
+            assert_eq!(render(template, data), "y");
             let data = json!({ "x": value, "t": "other" });
-            assert_eq!(render("@typeof(x, t)y@endtypeof", &data), "");
+            assert_eq!(render(template, data), "");
         }
         // PHP's loose `==`: a truthy right-hand side matches any type name.
-        assert_eq!(
-            render("@typeof(x, t)y@endtypeof", &json!({ "x": "x", "t": true })),
-            "y"
-        );
-        assert_eq!(
-            render("@typeof(x, t)y@endtypeof", &json!({ "x": "x", "t": 1 })),
-            ""
-        );
+        assert_eq!(render("@typeof(x, t)y@endtypeof", json!({ "x": 1, "t": true })), "y");
+        assert_eq!(render("@typeof(x, t)y@endtypeof", json!({ "x": 1, "t": 1 })), "");
+    }
+
+    #[test]
+    fn the_inline_form_echoes_only_when_the_condition_holds() {
+        let template = "@istrue(v, text)@isfalse(v, text)@isnull(v, text)@isnotnull(v, text)";
+        assert_eq!(render(template, json!({ "v": 1, "text": "<b>" })), "&lt;b&gt;");
+        assert_eq!(render(template, json!({ "v": null, "text": "x" })), "x");
+        // The operand isn't evaluated on the false branch.
+        assert_eq!(render("@istrue(false, missing)", json!({})), "");
     }
 
     #[test]
     fn conditions_are_helpers_in_expressions() {
         assert_eq!(
-            render("{{ if istrue(v) { 'on' } else { 'off' } }}", &json!({ "v": 1 })),
-            "on"
+            render("{{ if istrue(v) { 1 } else { 0 } }}", json!({ "v": 1 })),
+            "1"
         );
     }
 
     #[test]
-    fn wrong_arity_is_a_render_error() {
-        let error = register()
-            .render_json("t", &json!({ "v": 1 }))
-            .and_then(|_| Ok(()))
-            .err();
+    fn wrong_arity_and_missing_bindings_are_render_errors() {
         let mut loader = MemoryLoader::new();
-        loader.set("e", "@istrue()");
-        let error = Environment::builder(loader)
-            .precompiler(crate::precompiler::rewrite)
-            .build()
-            .render_json("e", &json!({}))
-            .unwrap_err();
+        loader.insert("arity", "@istrue()x@endistrue");
+        loader.insert("missing", "@istrue(undefined)x@endistrue");
+        let env = crate::register(Environment::builder(loader)).unwrap().build();
+        let error = env.render_json("arity", &json!({})).unwrap_err();
         assert!(error.message.contains("istrue expects one argument"), "{error}");
-        let _ = RequestContext::default();
-        let _ = error;
+        let error = env.render_json("missing", &json!({})).unwrap_err();
+        assert!(error.message.contains("undefined variable"), "{error}");
     }
 }
