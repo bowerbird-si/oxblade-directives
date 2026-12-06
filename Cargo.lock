@@ -2335,6 +2335,7 @@ dependencies = [
  "laravel-rust",
  "oxblade",
  "oxblade-laravel",
+ "serde",
  "serde_json",
  "tempfile",
  "tokio",

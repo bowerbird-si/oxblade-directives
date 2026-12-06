@@ -2,7 +2,7 @@
   "cases": [
     { "id": "data-attributes", "php": "A\n@dataAttributes(['testing' => 123])\nB", "rust": "A\n@dataAttributes({testing: 123})\nB", "data": {} },
     { "id": "data-attributes-list", "php": "A\n@dataAttributes([1, 2])\nB", "rust": "A\n@dataAttributes([1, 2])\nB", "data": {} },
-    { "id": "data-attributes-booleans", "php": "A\n@dataAttributes(['a' => true, 'b' => false, 'c' => null])\nB", "rust": "A\n@dataAttributes({a: true, b: false, c: null})\nB", "data": {} },
+    { "id": "data-attributes-booleans", "php": "A\n@dataAttributes(['a' => true, 'b' => false, 'c' => null])\nB", "rust": "A\n@dataAttributes({a: true, b: false, c: None})\nB", "data": {} },
     { "id": "data-attributes-empty", "php": "A\n@dataAttributes([])\nB", "rust": "A\n@dataAttributes([])\nB", "data": {} },
     { "id": "data-attributes-several", "php": "A\n@dataAttributes(['testing' => 123, 'b' => 'x'])\nB", "rust": "A\n@dataAttributes({testing: 123, b: 'x'})\nB", "data": {} },
     { "id": "data-attributes-unescaped", "php": "A\n@dataAttributes(['b' => 'x<y'])\nB", "rust": "A\n@dataAttributes({b: 'x<y'})\nB", "data": {}, "rust_out": "A\ndata-b=\"x&lt;y\"B", "difference": "escaping" },

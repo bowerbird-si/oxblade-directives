@@ -33,7 +33,8 @@ if (($argv[1] ?? null) === '--debug-case') {
     apply_public($case['public'] ?? []);
     ob_start();
     echo 'OUTER ';
-    render($app, null, $case);
+    echo render($app, null, $case)['html'] ?? '';
+    ob_end_flush();
     exit(0);
 }
 
@@ -93,7 +94,7 @@ function boot(): array
         @rmdir($compiled);
     });
 
-    $app = Application::configure(basePath: $compiled)->create();
+    $app = Application::configure(basePath: $compiled)->withExceptions()->create();
     $app->useBootstrapPath($compiled);
     $app->make(ConsoleKernel::class)->bootstrap();
     $app->usePublicPath(PUBLIC_DIR);
@@ -121,10 +122,10 @@ function boot(): array
 function render(Application $app, ?HttpKernel $http, array $case): array
 {
     $template = $case['php'];
-    $data = array_map(fixture_value(...), get_object_vars($case['data'] ?? new stdClass));
+    $data = array_map(fixture_value(...), $case['data'] ?? []);
     if (isset($case['errors'])) {
         $bag = new ViewErrorBag;
-        $bag->putBag('default', new MessageBag($case['errors']));
+        $bag->put('default', new MessageBag($case['errors']));
         $data['errors'] = $bag;
     }
     $result = null;
@@ -145,8 +146,9 @@ function render(Application $app, ?HttpKernel $http, array $case): array
     } elseif (isset($case['route'])) {
         $path = '/cases/' . $case['id'];
         $route = Route::get($path, $attempt);
-        if (($case['route_name'] ?? 'webshop.checkout') !== null) {
-            $route->name($case['route_name']);
+        $name = $case['route_name'] ?? 'webshop.checkout';
+        if ($name !== null) {
+            $route->name($name);
         }
         app('router')->getRoutes()->refreshNameLookups();
         ob_start();

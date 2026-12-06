@@ -7,7 +7,7 @@
 //! | --- | --- | --- |
 //! | `@istrue($v, 'x')` | `@directives::istrue($v, 'x')` | a template directive expands to the block and the echo |
 //! | `@mix('/css/app.css')` | `@directives::mixtag('/css/app.css')` | the tag keeps the newline after it, a URL doesn't |
-//! | `@pushonce('js:foobar')` | `@pushonce('js:foobar', '__pushonce_js_foobar')` | oxblade's once key needs both the stack and the group |
+//! | `@pushonce('js:foobar')` | `@pushonce('js', '__pushonce_js_foobar')` | oxblade's once key needs both the stack and the group |
 //! | `@routeis('admin.*')` | `@if (route_is('admin.*'))` | a condition that reads the current route |
 //! | `@routeisnot('p')` | `@unless (route_is('p'))` | same |
 //! | `@haserror('email')` | `@if (error('email').is_some())` | a condition that reads the error bag |
@@ -127,8 +127,8 @@ fn pushonce(expression: &str) -> Option<String> {
         stack.replace('-', "_"),
         group.replace('-', "_")
     );
-    let plain = |part: &str| !part.bytes().any(|byte| byte == b'\'' || byte == b'\\');
-    plain(&key).then(|| format!("@pushonce({expression}, '{key}')"))
+    let plain = |part: &str| !part.bytes().any(|byte| b"'\"\\".contains(&byte));
+    (plain(stack) && plain(&key)).then(|| format!("@pushonce('{stack}', '{key}')"))
 }
 
 /// Finds the next directive this precompiler decides about, at or after `from`.
@@ -356,20 +356,21 @@ mod tests {
     fn pushonce_gets_a_key_with_the_stack_and_the_group() {
         assert_eq!(
             rewrite("@pushonce('js:foobar')"),
-            "@pushonce('js:foobar', '__pushonce_js_foobar')"
+            "@pushonce('js', '__pushonce_js_foobar')"
         );
         assert_eq!(
             rewrite("@pushonce(\"a:b:c\")"),
-            "@pushonce(\"a:b:c\", '__pushonce_a_b')"
+            "@pushonce('a', '__pushonce_a_b')"
         );
         assert_eq!(
             rewrite("@pushonce( 'a-b:c' )"),
-            "@pushonce('a-b:c', '__pushonce_a_b_c')"
+            "@pushonce('a-b', '__pushonce_a_b_c')"
         );
         same("@pushonce('a', 'b')");
         same("@pushonce('js')");
         same("@pushonce($name)");
         same("@pushonce('a:b\", 'c')");
+        same("@pushonce(\"a'b:c\")");
     }
 
     #[test]

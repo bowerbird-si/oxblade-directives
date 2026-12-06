@@ -26,6 +26,7 @@ oxblade-laravel = { version = "0.3.1", optional = true }
 serde_json = { version = "1", optional = true }
 
 [dev-dependencies]
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt"] }

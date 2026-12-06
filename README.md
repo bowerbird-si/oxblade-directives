@@ -1,33 +1,79 @@
 # oxblade-directives
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/oxblade-directives/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/oxblade-directives/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](docs/index.md) [![PHP parity: partial](https://img.shields.io/badge/parity-partial%20%C2%B7%200%20fixtures-yellow?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE) [![unsafe forbidden](https://img.shields.io/badge/unsafe-forbidden-brightgreen?style=flat&logo=rust)](https://github.com/rust-secure-code/safety-dance/)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/oxblade-directives/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/oxblade-directives/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](docs/index.md) [![PHP parity: partial](https://img.shields.io/badge/parity-partial%20%C2%B7%200%20fixtures-yellow?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
 <!-- /kit:badges -->
 
 Rust port of [`appstract/laravel-blade-directives`](https://github.com/appstract/laravel-blade-directives): handy extra Blade directives for oxblade and Laravel for Rust.
 
-It aims to produce the same output as the PHP package on Rust, and is tested against fixtures
-that PHP itself generates.
+The PHP package's directives, from `@istrue` and `@routeis` to `@mix`, `@pushonce` and `@fa`, for
+[oxblade](https://github.com/bowerbird-si/oxblade) templates: the same names, the same output, and Rust
+expressions where PHP had `$variables`. Register them once and keep using the directives. Output is
+tested against fixtures that PHP itself generates.
 
-**Status:** in development, not released yet.
+**Status:** in development, not released yet. Install it from Git until the first release.
 
 ## Quick start
 
 ```toml
 [dependencies]
+oxblade = "0.3"
 oxblade-directives = { git = "https://github.com/bowerbird-si/oxblade-directives" }
+serde_json = "1"
 ```
 
 ```rust
 //! Quick start: the README shows this program, and CI builds and runs it.
 
-fn main() {
-    println!("oxblade-directives {}", oxblade_directives::version());
+use oxblade::{engine::Environment, loader::MemoryLoader};
+
+fn main() -> oxblade::error::Result<()> {
+    let mut loader = MemoryLoader::new();
+    loader.insert(
+        "welcome",
+        "@istrue(member) Welcome back, {{ name }}! @endistrue\n\
+         @isnull(company) No company yet. @endisnull\n\
+         @repeat(count)• @endrepeat\n\
+         @fa('user', 'large')\n\
+         @dataAttributes({controller: 'greeting', action: 'hello'})\n",
+    );
+    let blade = oxblade_directives::register(Environment::builder(loader))?.build();
+    let data = serde_json::json!({ "member": true, "name": "Ada", "company": null, "count": 3 });
+    print!("{}", blade.render_json("welcome", &data)?);
+    Ok(())
 }
+```
+
+It prints:
+
+```html
+ Welcome back, Ada!  No company yet. • • • <i class="fa fa-user large"></i>
+data-controller="greeting" data-action="hello"
 ```
 
 The same program is [`crates/oxblade-directives/examples/quickstart.rs`](crates/oxblade-directives/examples/quickstart.rs);
 CI builds and runs it.
+
+In a Laravel for Rust application, enable the `laravel` feature and add the provider next to the
+Blade provider:
+
+```toml
+[dependencies]
+oxblade-directives = { git = "https://github.com/bowerbird-si/oxblade-directives", features = ["laravel"] }
+```
+
+```rust
+use oxblade_directives::BladeDirectivesServiceProvider;
+use oxblade_laravel::{BladeEngine, BladeServiceProvider};
+
+// in the application's providers:
+providers.add(BladeDirectivesServiceProvider::new());
+providers.add(BladeServiceProvider::new(|_| BladeEngine::new()));
+```
+
+Every view then has the directives below. `@mix` and `@inline` read the application's `public`
+directory. [Getting started](docs/getting-started.md) has the details and
+[the directives](docs/directives.md) each one with its output.
 
 ## PHP parity
 
@@ -45,11 +91,83 @@ Every ability is listed in [`parity.toml`](parity.toml), with the tests that cov
 
 ## Differences from PHP
 
-None yet. Every deliberate difference is listed here, with its reason.
+The fixtures hold every case's PHP output next to the port's. Where the two differ, it is on
+purpose, for one of the reasons below.
+
+**Templates use Rust expressions.** `@istrue($member)` becomes `@istrue(member)` and
+`['a' => 1]` becomes `{a: 1}`; `oxblade migrate` rewrites views. An `@` directly after a letter is
+text, as in Blade.
+
+**Printed values are escaped.** PHP prints these raw: the second argument of the inline `@istrue`,
+`@isfalse`, `@isnull` and `@isnotnull`; icon names and classes; `@dataAttributes` values; the paths
+of `@style`, `@script` and `@mix`; the input of `@nl2br`; the output of `@snake`, `@kebab` and
+`@camel`. Here plain values are HTML-escaped, and only HTML the application marks as trusted
+(`oxblade::Html`) passes as is. A security fix: these values often come from request data.
+
+**Arguments are evaluated.** The PHP package reads the literal text between the parentheses, so
+`@fa($icon, 'x')` prints `fa fa-$icon x`, `@style(asset('…'))` prints the call as text and
+`@snake($name)`, `@count($items)` and `@inline($path)` print nothing or fail. Here each argument is
+a Rust expression with a value. Icon names also keep their quotes, where PHP strips every quote.
+
+**A missing binding is an error.** `@istrue($undefined)` is false in PHP, because `isset()` is. Here
+it fails the render with `undefined variable`, like any other expression in oxblade: a typed view
+model has no accidental missing fields.
+
+**`@instanceof` has no equivalent.** Rust view data has no classes, so the directive fails the
+render with a message that says so, instead of printing itself as text. Replace it with a field of
+the view model. (`@typeof` works, with PHP's type names.)
+
+**`@dump` and `@dd` are oxblade's.** PHP prints through Symfony VarDumper, outside the rendered
+view, and `@dd` ends the process. oxblade's built-ins print their own format inside `<pre>` and only
+in debug renders; `@dd` stops the render with an error.
+
+**`@style` replaces oxblade's `@style([...])`.** With this package `@style` opens a `<style>`
+element or prints a `<link>`, so the conditional `style="…"` attribute of oxblade's own `@style` is
+no longer available. The PHP package replaces Laravel's `@style` the same way.
+
+**`@window` always writes a JSON value.** PHP prints a string or a boolean unquoted (`abc`, `1`),
+which is not JavaScript; here every value is JSON, with `true` and `false`. PHP also fails on an
+array with more than one element, because it splits the arguments on every comma; here the arguments
+are parsed as expressions. `<` and `>` are escaped as `\u003C` and `\u003E` so a value cannot close
+the `<script>` element, and the name must be a JavaScript identifier.
+
+**`@inline` reads any path inside the public directory.** PHP only accepts a string literal, prints
+nothing for other extensions than `.html`, `.css` and `.js`, and runs PHP code in the file. Here
+the path is an expression, files are read as UTF-8 text, other extensions and paths that leave the
+public directory fail the render, and the comment above the content names the path without PHP's
+quotes.
+
+**`@routeis` patterns use `*` only.** PHP matches with `fnmatch()`, which also knows `?`, `[…]` and
+`\`. Here (and for `@routeisnot`) only `*` matches any text, as Laravel's own `routeIs()` does, and
+an unnamed route never matches, not even `*`.
+
+**`@pushonce` takes its two parts from one argument.** `@pushonce('js:chart')` is `@pushonce('js',
+'chart')` with a key made of both, so `js:shared` and `css:shared` stay two groups, as in PHP.
+`@pushonce('js')` without a colon fails in PHP; here it is oxblade's own form, pushed once under a
+random key.
+
+**`@repeat` nests, and `iteration` lives in the loop.** Each loop has its own `iteration`; in PHP
+the loops share `$iteration`, so a loop inside a loop breaks. After the loop the variable is gone;
+in PHP it keeps the last value.
+
+**`@count` counts maps** and takes a variable. PHP's `@count` only understands a literal list: it
+counts what `json_decode()` returns, so an object or a variable fails.
 
 ## Installation and configuration
 
-See the [guide](docs/index.md).
+One crate with two features:
+
+- `blade` (default) registers the directives on any oxblade `EnvironmentBuilder` with
+  `oxblade_directives::register(builder)?`.
+- `laravel` adds `BladeDirectivesServiceProvider` for a Laravel for Rust application.
+
+`@mix` and `@inline` need the public directory: the provider takes it from the application, and
+`register_with(builder, &Assets::new().public_dir("public"))` sets it for a standalone environment.
+Without one they fail the render. To serve a Mix build from another host, set Laravel's
+`app.mix_url` and `app.mix_hot_proxy_url` through an `Assets` value stored in the application's
+configuration. `@routeis`, `@routeisnot` and `@haserror` read the current route and the errors
+through the Laravel adapter, so they need a Laravel for Rust application. See the
+[guide](docs/index.md).
 
 ## Compatibility
 
@@ -72,7 +190,8 @@ sure, open an issue first.
 
 ## Credits
 
-Based on [appstract/laravel-blade-directives](https://github.com/appstract/laravel-blade-directives). Its licence notice is in [NOTICE](NOTICE).
+Based on [appstract/laravel-blade-directives](https://github.com/appstract/laravel-blade-directives) by
+[Appstract](https://github.com/appstract). Its licence notice is in [NOTICE](NOTICE).
 
 ## Status and licence
 

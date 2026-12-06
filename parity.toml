@@ -16,6 +16,7 @@ php = "8.4"
 
 [environment.packages]
 "appstract/laravel-blade-directives" = "1.14.0"
+"laravel/framework" = "v13.45.0"
 
 [regenerate]
 setup = "install-php-extensions @composer >/dev/null"
@@ -23,19 +24,375 @@ command = "conformance/generate.sh"
 outputs = ["conformance/fixtures"]
 
 [fixtures]
-count = 0
+count = 170
 source = "self"
 
 [parity]
-level = "partial"
-verified = 2026-12-05
+level = "full"
+verified = 2026-12-06
 
-# One row per upstream ability, all `planned` at first. Mark at least one row core = true.
-# A covered ability names specific tests or cases, for example:
-# tests = ["tests/limit.rs::multibyte_ellipsis", "conformance/cases/str.json#limit-multibyte"]
-# See the php-parity skill.
+# One row per upstream ability. A row is covered when the port renders what PHP renders for the
+# inputs the PHP package documents; the README's "Differences from PHP" lists where the port goes
+# beyond them (arguments are evaluated, missing bindings fail, `@repeat` nests) and names each
+# diverged row's reason.
+
 [[ability]]
-id = "example"
-upstream = "Replace with the first ability of appstract/laravel-blade-directives"
-status = "planned"
+id = "directive.istrue"
+upstream = "@istrue($v) … @endistrue"
+status = "covered"
 core = true
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::conditions_match_php",
+  "crates/oxblade-directives/src/conditions.rs::php_truthiness_decides_istrue_and_isfalse",
+  "conformance/cases/conditions.json#istrue-true",
+  "conformance/cases/conditions.json#istrue-else",
+]
+
+[[ability]]
+id = "directive.istrue.inline-echo"
+upstream = "@istrue($v, 'Echo this')"
+status = "diverged"
+core = true
+reason = "The second argument is HTML-escaped unless it is HTML the application marked as trusted; PHP echoes it raw. A security fix: the value often comes from request data."
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::conditions_match_php",
+  "conformance/cases/conditions.json#istrue-inline-true",
+  "conformance/cases/conditions.json#istrue-inline-html-literal",
+]
+
+[[ability]]
+id = "directive.isfalse"
+upstream = "@isfalse($v) … @endisfalse"
+status = "covered"
+core = true
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::conditions_match_php",
+  "crates/oxblade-directives/src/conditions.rs::php_truthiness_decides_istrue_and_isfalse",
+  "conformance/cases/conditions.json#isfalse-null",
+  "conformance/cases/conditions.json#isfalse-empty-array",
+]
+
+[[ability]]
+id = "directive.isfalse.inline-echo"
+upstream = "@isfalse($v, 'Echo this')"
+status = "diverged"
+core = true
+reason = "The second argument is HTML-escaped unless it is trusted HTML; PHP echoes it raw. A security fix, as for the inline `@istrue`."
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::conditions_match_php",
+  "crates/oxblade-directives/src/conditions.rs::the_inline_form_echoes_only_when_the_condition_holds",
+  "conformance/cases/conditions.json#isfalse-inline-false",
+]
+
+[[ability]]
+id = "directive.isnull"
+upstream = "@isnull($v) … @endisnull"
+status = "covered"
+core = true
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::conditions_match_php",
+  "crates/oxblade-directives/src/conditions.rs::isnull_and_isnotnull_only_look_at_null",
+  "conformance/cases/conditions.json#isnull-null",
+  "conformance/cases/conditions.json#isnull-zero",
+]
+
+[[ability]]
+id = "directive.isnull.inline-echo"
+upstream = "@isnull($v, 'Echo this')"
+status = "diverged"
+core = true
+reason = "The second argument is HTML-escaped unless it is trusted HTML; PHP echoes it raw. A security fix, as for the inline `@istrue`."
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::conditions_match_php",
+  "crates/oxblade-directives/src/conditions.rs::the_inline_form_echoes_only_when_the_condition_holds",
+  "conformance/cases/conditions.json#isnull-inline-null",
+]
+
+[[ability]]
+id = "directive.isnotnull"
+upstream = "@isnotnull($v) … @endisnotnull"
+status = "covered"
+core = true
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::conditions_match_php",
+  "crates/oxblade-directives/src/conditions.rs::isnull_and_isnotnull_only_look_at_null",
+  "conformance/cases/conditions.json#isnotnull-null",
+  "conformance/cases/conditions.json#isnotnull-zero",
+]
+
+[[ability]]
+id = "directive.isnotnull.inline-echo"
+upstream = "@isnotnull($v, 'Echo this')"
+status = "diverged"
+core = true
+reason = "The second argument is HTML-escaped unless it is trusted HTML; PHP echoes it raw. A security fix, as for the inline `@istrue`."
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::conditions_match_php",
+  "crates/oxblade-directives/src/conditions.rs::the_inline_form_echoes_only_when_the_condition_holds",
+  "conformance/cases/conditions.json#isnotnull-inline-null",
+]
+
+[[ability]]
+id = "directive.mix"
+upstream = "@mix('/js/app.js'), @mix('/css/app.css') and the versioned URL for any other argument"
+status = "covered"
+core = true
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::html_directives_match_php",
+  "crates/oxblade-directives/src/assets.rs::mix_reads_the_manifest_and_prefixes_the_url",
+  "crates/oxblade-directives/src/assets.rs::a_hot_file_points_at_the_development_server",
+  "conformance/cases/html.json#mix-css",
+  "conformance/cases/html.json#mix-js",
+  "conformance/cases/html.json#mix-hot",
+  "conformance/cases/html.json#mix-missing-entry-debug",
+]
+
+[[ability]]
+id = "directive.style"
+upstream = "@style('/css/app.css') and @style … @endstyle"
+status = "covered"
+core = true
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::html_directives_match_php",
+  "conformance/cases/html.json#style-link",
+  "conformance/cases/html.json#style-block",
+]
+
+[[ability]]
+id = "directive.script"
+upstream = "@script('/js/app.js') and @script … @endscript"
+status = "covered"
+core = true
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::html_directives_match_php",
+  "conformance/cases/html.json#script-source",
+  "conformance/cases/html.json#script-block",
+]
+
+[[ability]]
+id = "directive.window"
+upstream = "@window('name', ['key' => 'value'])"
+status = "diverged"
+core = true
+reason = "Every value is written as JSON, where PHP prints a string or a boolean unquoted; a map with several entries works, where PHP fails to parse it; and `<` and `>` are escaped so a value cannot close the script element."
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::html_directives_match_php",
+  "conformance/cases/html.json#window-array",
+  "conformance/cases/html.json#window-two-elements",
+  "conformance/cases/html.json#window-angle-brackets",
+]
+
+[[ability]]
+id = "directive.inline"
+upstream = "@inline('/js/manifest.js')"
+status = "diverged"
+core = true
+reason = "The comment above the content names the path without PHP's quotes, so the output differs by those two characters. The path may also be an expression and must stay inside the public directory, files are read as UTF-8 text, and other extensions fail the render; PHP needs a literal, prints nothing for other extensions and runs PHP code in the file."
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::html_directives_match_php",
+  "crates/oxblade-directives/src/assets.rs::inline_wraps_the_file_for_its_type",
+  "crates/oxblade-directives/src/assets.rs::inline_refuses_what_it_should_not_print",
+  "conformance/cases/html.json#inline-js",
+  "conformance/cases/html.json#inline-css",
+  "conformance/cases/html.json#inline-html",
+]
+
+[[ability]]
+id = "directive.routeis"
+upstream = "@routeis('webshop.checkout') … @endrouteis"
+status = "diverged"
+core = true
+reason = "A pattern uses `*` as its only wildcard, as Laravel's own `routeIs()` does; PHP matches with `fnmatch()`, which also understands `?`, `[…]` and `\\`. The Laravel adapter gives a package the current route through its `route_is()` helper, which knows `*` only."
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::routes_match_php",
+  "conformance/cases/routes.json#routeis-match",
+  "conformance/cases/routes.json#routeis-star",
+  "conformance/cases/routes.json#routeis-question-mark",
+]
+
+[[ability]]
+id = "directive.routeisnot"
+upstream = "@routeisnot('webshop.checkout') … @endrouteisnot"
+status = "diverged"
+core = true
+reason = "The same patterns as `@routeis`: `*` only, where PHP matches with `fnmatch()`."
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::routes_match_php",
+  "conformance/cases/routes.json#routeisnot-match",
+  "conformance/cases/routes.json#routeisnot-no-match",
+]
+
+[[ability]]
+id = "directive.instanceof"
+upstream = "@instanceof($user, App\\User) … @endinstanceof"
+status = "diverged"
+reason = "Not available: Rust view data has no classes. The directive fails the render with a message that says so, instead of printing itself as text."
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::instanceof_is_a_documented_difference",
+  "conformance/cases/instanceof.json#instanceof-matching-class",
+]
+
+[[ability]]
+id = "directive.typeof"
+upstream = "@typeof($text, 'string') … @endtypeof"
+status = "covered"
+core = true
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::conditions_match_php",
+  "crates/oxblade-directives/src/conditions.rs::typeof_compares_with_php_s_type_names",
+  "conformance/cases/conditions.json#typeof-integer",
+  "conformance/cases/conditions.json#typeof-null",
+]
+
+[[ability]]
+id = "directive.dump"
+upstream = "@dump($var)"
+status = "diverged"
+reason = "oxblade's own `@dump` stays: it prints oxblade's format inside the rendered view, and only in debug renders. PHP prints through Symfony VarDumper, outside the view."
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::dump_and_dd_show_php_s_behaviour_and_the_port_s",
+  "conformance/cases/debug.json#dump",
+]
+
+[[ability]]
+id = "directive.dd"
+upstream = "@dd($var)"
+status = "diverged"
+reason = "oxblade's own `@dd` stays: it stops the render with an error. PHP's `dd()` prints the dump and ends the process."
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::dump_and_dd_show_php_s_behaviour_and_the_port_s",
+  "conformance/cases/debug.json#dd",
+]
+
+[[ability]]
+id = "directive.pushonce"
+upstream = "@pushonce('js:foobar') … @endpushonce"
+status = "covered"
+core = true
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::stacks_and_repeats_match_php",
+  "crates/oxblade-directives/src/precompiler.rs::pushonce_gets_a_key_with_the_stack_and_the_group",
+  "conformance/cases/stacks.json#pushonce-once",
+  "conformance/cases/stacks.json#pushonce-same-group-two-stacks",
+  "conformance/cases/stacks.json#pushonce-dash-and-underscore",
+]
+
+[[ability]]
+id = "directive.repeat"
+upstream = "@repeat(3) … @endrepeat with $iteration"
+status = "covered"
+core = true
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::stacks_and_repeats_match_php",
+  "conformance/cases/stacks.json#repeat-three",
+  "conformance/cases/stacks.json#repeat-fraction",
+  "conformance/cases/stacks.json#repeat-negative",
+]
+
+[[ability]]
+id = "directive.dataAttributes"
+upstream = "@dataAttributes(['testing' => 123])"
+status = "covered"
+core = true
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::text_directives_match_php",
+  "conformance/cases/text.json#data-attributes",
+  "conformance/cases/text.json#data-attributes-list",
+  "conformance/cases/text.json#data-attributes-booleans",
+]
+
+[[ability]]
+id = "directive.font-awesome"
+upstream = "@fa, @fad, @fas, @far, @fal, @fab"
+status = "covered"
+core = true
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::text_directives_match_php",
+  "conformance/cases/text.json#fa",
+  "conformance/cases/text.json#fa-one-argument",
+  "conformance/cases/text.json#fad",
+  "conformance/cases/text.json#fas",
+  "conformance/cases/text.json#far",
+  "conformance/cases/text.json#fal",
+  "conformance/cases/text.json#fab",
+]
+
+[[ability]]
+id = "directive.mdi"
+upstream = "@mdi('account', 'optional-extra-class')"
+status = "covered"
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::text_directives_match_php",
+  "conformance/cases/text.json#mdi",
+]
+
+[[ability]]
+id = "directive.glyph"
+upstream = "@glyph('glass', 'optional-extra-class')"
+status = "covered"
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::text_directives_match_php",
+  "conformance/cases/text.json#glyph",
+]
+
+[[ability]]
+id = "directive.bi"
+upstream = "@bi('at', 'optional-extra-class')"
+status = "covered"
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::text_directives_match_php",
+  "conformance/cases/text.json#bi",
+]
+
+[[ability]]
+id = "directive.haserror"
+upstream = "@haserror('input_name') … @endhaserror"
+status = "covered"
+core = true
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::routes_match_php",
+  "conformance/cases/routes.json#haserror-field",
+  "conformance/cases/routes.json#haserror-else",
+  "conformance/cases/routes.json#haserror-leaves-message-alone",
+]
+
+[[ability]]
+id = "directive.count"
+upstream = "@count([1,2,3])"
+status = "covered"
+core = true
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::text_directives_match_php",
+  "conformance/cases/text.json#count-list",
+  "conformance/cases/text.json#count-empty-list",
+]
+
+[[ability]]
+id = "directive.nl2br"
+upstream = "@nl2br('foo\\n bar\\n baz\\n')"
+status = "covered"
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::text_directives_match_php",
+  "conformance/cases/text.json#nl2br",
+]
+
+[[ability]]
+id = "directive.case"
+upstream = "@snake('fooBar'), @kebab('fooBar'), @camel('foo bar')"
+status = "covered"
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::text_directives_match_php",
+  "conformance/cases/text.json#snake",
+  "conformance/cases/text.json#kebab",
+  "conformance/cases/text.json#camel",
+]
+
+[[ability]]
+id = "provider.service-provider"
+upstream = "BladeDirectivesServiceProvider registers every directive"
+status = "covered"
+core = true
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::routes_match_php",
+  "crates/oxblade-directives/tests/conformance.rs::the_provider_registers_every_directive",
+]

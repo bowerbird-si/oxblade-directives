@@ -7,7 +7,7 @@
     { "id": "routeis-dynamic", "php": "A\n@routeis($p)\n y\n@endrouteis\nB", "rust": "A\n@routeis(p)\n y\n@endrouteis\nB", "data": { "p": "webshop.check*" }, "route": "/checkout" },
     { "id": "routeis-question-mark", "php": "A\n@routeis('webshop.checkou?')\n y\n@endrouteis\nB", "rust": "A\n@routeis('webshop.checkou?')\n y\n@endrouteis\nB", "data": {}, "route": "/checkout", "rust_out": "A\nB", "difference": "route-patterns" },
     { "id": "routeis-bracket", "php": "A\n@routeis('webshop.[cx]heckout')\n y\n@endrouteis\nB", "rust": "A\n@routeis('webshop.[cx]heckout')\n y\n@endrouteis\nB", "data": {}, "route": "/checkout", "rust_out": "A\nB", "difference": "route-patterns" },
-    { "id": "routeis-unnamed-route", "php": "A\n@routeis('*')\n y\n@endrouteis\nB", "rust": "A\n@routeis('*')\n y\n@endrouteis\nB", "data": {}, "route": "/plain", "route_name": null, "rust_out": "A\nB", "difference": "route-patterns" },
+    { "id": "routeis-unnamed-route", "php": "A\n@routeis('*')\n y\n@endrouteis\nB", "rust": "A\n@routeis('*')\n y\n@endrouteis\nB", "data": {}, "route": "/plain", "route_name": null },
     { "id": "routeis-unnamed-route-no-match", "php": "A\n@routeis('x*')\n y\n@endrouteis\nB", "rust": "A\n@routeis('x*')\n y\n@endrouteis\nB", "data": {}, "route": "/plain", "route_name": null },
     { "id": "routeisnot-match", "php": "A\n@routeisnot('other')\n y\n@endrouteisnot\nB", "rust": "A\n@routeisnot('other')\n y\n@endrouteisnot\nB", "data": {}, "route": "/checkout" },
     { "id": "routeisnot-no-match", "php": "A\n@routeisnot('webshop.*')\n y\n@endrouteisnot\nB", "rust": "A\n@routeisnot('webshop.*')\n y\n@endrouteisnot\nB", "data": {}, "route": "/checkout" },

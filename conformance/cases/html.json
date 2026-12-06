@@ -1,5 +1,6 @@
 {
   "cases": [
+    { "id": "mix-missing-manifest", "php": "A\n@mix('/js/app.js')\nB", "rust": "A\n@mix('/js/app.js')\nB", "data": {}, "public": { "manifest": false }, "rust_error": "Mix manifest not found" },
     { "id": "mix-css", "php": "A\n@mix('/css/app.css')\nB", "rust": "A\n@mix('/css/app.css')\nB", "data": {} },
     { "id": "mix-js", "php": "A\n@mix('/js/app.js')\nB", "rust": "A\n@mix('/js/app.js')\nB", "data": {} },
     { "id": "mix-double-quoted", "php": "A\n@mix(\"/css/app.css\")\nB", "rust": "A\n@mix(\"/css/app.css\")\nB", "data": {} },
@@ -8,7 +9,6 @@
     { "id": "mix-no-extension", "php": "A\n@mix('/js/app')\nB", "rust": "A\n@mix('/js/app')\nB", "data": {} },
     { "id": "mix-missing-entry", "php": "A\n@mix('/js/nope.js')\nB", "rust": "A\n@mix('/js/nope.js')\nB", "data": {} },
     { "id": "mix-missing-entry-debug", "php": "A\n@mix('/js/nope.js')\nB", "rust": "A\n@mix('/js/nope.js')\nB", "data": {}, "public": { "app_debug": true }, "rust_error": "Unable to locate Mix file" },
-    { "id": "mix-missing-manifest", "php": "A\n@mix('/js/app.js')\nB", "rust": "A\n@mix('/js/app.js')\nB", "data": {}, "public": { "manifest": false }, "rust_error": "Mix manifest not found" },
     { "id": "mix-hot", "php": "A\n@mix('/js/app.js')\nB", "rust": "A\n@mix('/js/app.js')\nB", "data": {}, "public": { "hot": "http://localhost:8080" } },
     { "id": "mix-hot-other-url", "php": "A\n@mix('/js/app.js')\nB", "rust": "A\n@mix('/js/app.js')\nB", "data": {}, "public": { "hot": "other" } },
     { "id": "mix-url", "php": "A\n@mix('/js/app.js')\nB", "rust": "A\n@mix('/js/app.js')\nB", "data": {}, "public": { "mix_url": "https://cdn.test" } },
@@ -33,7 +33,7 @@
     { "id": "window-boolean", "php": "A\n@window('test', true)\nB", "rust": "A\n@window('test', true)\nB", "data": {}, "rust_out": "A\n<script>\nwindow.test = true;\n</script>\nB", "difference": "window-json" },
     { "id": "window-two-elements", "php": "A\n@window('test', ['foo' => 'bar', 'n' => 1])\nB", "rust": "A\n@window('test', {foo: 'bar', n: 1})\nB", "data": {}, "rust_out": "A\n<script>\nwindow.test = {\"foo\":\"bar\",\"n\":1};\n</script>\nB", "difference": "window-parser" },
     { "id": "window-angle-brackets", "php": "A\n@window('test', ['html' => '<b>x</b>'])\nB", "rust": "A\n@window('test', {html: '<b>x</b>'})\nB", "data": {}, "rust_out": "A\n<script>\nwindow.test = {\"html\":\"\\u003Cb\\u003Ex\\u003C\\/b\\u003E\"};\n</script>\nB", "difference": "window-escaping" },
-    { "id": "window-quotes-and-slashes", "php": "A\n@window('test', ['q' => \"it's \\\"x\\\"\", 'u' => 'https://x/y é'])\nB", "rust": "A\n@window('test', {q: \"it's \\\"x\\\"\", u: 'https://x/y é'})\nB", "data": {} },
+    { "id": "window-quotes-and-slashes", "php": "A\n@window('test', ['u' => \"it's \\\"x\\\" https://x/y é\"])\nB", "rust": "A\n@window('test', {u: \"it's \\\"x\\\" https://x/y é\"})\nB", "data": {} },
 
     { "id": "inline-js", "php": "A\n@inline('/js/app.js')\nB", "rust": "A\n@inline('/js/app.js')\nB", "data": {}, "rust_out": "A\n<script>\n/* /js/app.js */\nconsole.log(\"app\");\n</script>\nB", "difference": "inline-comment" },
     { "id": "inline-css", "php": "A\n@inline('/css/app.css')\nB", "rust": "A\n@inline('/css/app.css')\nB", "data": {}, "rust_out": "A\n<style>\n/* /css/app.css */\nbody{color:red}\n</style>\nB", "difference": "inline-comment" },

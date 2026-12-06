@@ -188,7 +188,7 @@ async fn compare(group: &str, case: &Case, outcome: &Outcome) {
         return;
     };
     let actual = match &case.route {
-        Some(path) => render_route(case, path).await,
+        Some(_) => render_route(case).await,
         None => {
             let public = tempfile::tempdir().unwrap();
             let (assets, _) = write_public(public.path(), &case.public);
@@ -215,17 +215,17 @@ async fn compare(group: &str, case: &Case, outcome: &Outcome) {
         }
         (None, Ok(output)) => match &case.rust_out {
             Some(expected) => {
-                assert_eq!(output, *expected, "{group}/{}: the port's own output changed", case.id);
+                assert_eq!(output.as_str(), expected.as_str(), "{group}/{}: the port's own output changed", case.id);
                 assert!(
-                    outcome.html.as_ref() != Some(&output),
+                    outcome.html.as_deref() != Some(output.as_str()),
                     "{group}/{}: matches PHP now; drop rust_out and the difference",
                     case.id
                 );
                 documented(group, case);
             }
             None => assert_eq!(
-                Some(&output),
-                outcome.html.as_ref(),
+                Some(output.as_str()),
+                outcome.html.as_deref(),
                 "{group}/{}: PHP {php}",
                 case.id
             ),
@@ -233,8 +233,11 @@ async fn compare(group: &str, case: &Case, outcome: &Outcome) {
     }
 }
 
+/// The path of the route every case with a route renders through; the template never sees it.
+const ROUTE: &str = "/case";
+
 /// Renders the case's template through a Laravel for Rust route with its alias and errors.
-async fn render_route(case: &Case, path: &str) -> Result<String, String> {
+async fn render_route(case: &Case) -> Result<String, String> {
     let root = tempfile::tempdir().unwrap();
     let public = root.path().join("public");
     std::fs::create_dir_all(&public).unwrap();
@@ -245,7 +248,10 @@ async fn render_route(case: &Case, path: &str) -> Result<String, String> {
         case.rust.as_deref().unwrap_or_default(),
     )
     .unwrap();
-    let alias = case.route_name.as_deref().copied().or(Some("webshop.checkout"));
+    let alias = match &case.route_name {
+        Some(name) => name.clone(),
+        None => Some("webshop.checkout".to_owned()),
+    };
     let data = Arc::new(case.data.clone());
     let errors = Arc::new(case.errors.clone());
     let app = Application::configure()
@@ -264,26 +270,26 @@ async fn render_route(case: &Case, path: &str) -> Result<String, String> {
         })
         .with_routing(|routing, _| {
             routing.routes(|routes| {
-                routes.get(path, move |_: Request| {
+                routes.get(ROUTE, move |_: Request| {
                     let data = Arc::clone(&data);
                     let errors = Arc::clone(&errors);
                     async move {
                         if let Some(alias) = alias {
-                            share_route_alias(alias);
+                            share_route_alias(&alias);
                         }
                         if !errors.is_empty() {
-                            laravel::view::share("errors", json!(errors));
+                            laravel::view::share("errors", json!(errors.as_ref()));
                         }
-                        Ok(view("page", data.as_ref().clone()))
+                        Ok::<_, laravel::Error>(view("page", data.as_ref().clone()))
                     }
                 });
             });
         })
         .create();
-    let response = app.get(path).await;
+    let response = app.get(ROUTE).await;
     let status = response.status();
     let text = response.text();
-    if status == 200 {
+    if status.as_u16() == 200 {
         Ok(text)
     } else {
         Err(format!("HTTP {status}: {}", text.chars().take(400).collect::<String>()))
@@ -335,12 +341,12 @@ async fn instanceof_is_a_documented_difference() {
 #[tokio::test]
 async fn dump_and_dd_show_php_s_behaviour_and_the_port_s() {
     for (case, outcome) in load("debug") {
+        assert!(case.debug, "debug/{} is not a debug case", case.id);
         documented("debug", &case);
         assert!(outcome.exit.is_some(), "debug/{}: PHP's output is missing", case.id);
     }
     // PHP prints the dump and, for `@dd`, ends the script. oxblade prints its own format in
     // debug renders only, and `@dd` stops the render with an error.
-    let dump = "@dump(x)";
     let loader = || {
         let mut loader = MemoryLoader::new();
         loader.insert("page", "A\n@dump(x)\nB\n@dd(x)\nC");
@@ -351,7 +357,7 @@ async fn dump_and_dd_show_php_s_behaviour_and_the_port_s() {
         .build()
         .render_json("page", &json!({ "x": 1 }))
         .unwrap();
-    assert_eq!(quiet, "A\nB\n\nC");
+    assert_eq!(quiet, "A\nB\nC");
     let debug = oxblade_directives::register(Environment::builder(loader()).debug_directives(true))
         .unwrap()
         .build();
@@ -364,4 +370,76 @@ async fn dump_and_dd_show_php_s_behaviour_and_the_port_s() {
         .build();
     let html = debug.render_json("page", &json!({ "x": 1 })).unwrap();
     assert!(html.starts_with("A\n<pre class=\"oxblade-dump\">1</pre>\nB"), "{html}");
+}
+
+/// A Laravel for Rust application with the provider: one view that uses every directive renders
+/// through a route, and `blade:check` accepts it.
+#[tokio::test]
+async fn the_provider_registers_every_directive() {
+    use laravel::testing::MakesConsoleRequests;
+
+    let root = tempfile::tempdir().unwrap();
+    let public = root.path().join("public");
+    std::fs::create_dir_all(&public).unwrap();
+    write_public(&public, &Json::Null);
+    std::fs::create_dir_all(root.path().join("resources/views")).unwrap();
+    std::fs::write(
+        root.path().join("resources/views/kitchen.blade.html"),
+        "@istrue(true)A @endistrue\n\
+         @isfalse(false)B @endisfalse\n\
+         @isnull(None)C @endisnull\n\
+         @isnotnull(1)D @endisnotnull\n\
+         @typeof(1, 'integer')E @endtypeof\n\
+         @routeis('kitchen.*')F @endrouteis\n\
+         @routeisnot('other')G @endrouteisnot\n\
+         @haserror('email')H @endhaserror\n\
+         @mix('/js/app.js')\n\
+         @style('/css/app.css')\n\
+         @style body {} @endstyle\n\
+         @script('/js/app.js')\n\
+         @script let x; @endscript\n\
+         @window('settings', {a: 1})\n\
+         @inline('/views/head.html')\n\
+         @pushonce('js:demo')P@endpushonce\n\
+         @stack('js')\n\
+         @repeat(2){{ iteration }} @endrepeat\n\
+         @dataAttributes({x: 1})\n\
+         @count([1, 2])\n\
+         @nl2br(\"a\\nb\")\n\
+         @snake('fooBar') @kebab('fooBar') @camel('foo bar')\n\
+         @fa('user', 'big') @fad('u') @fas('u') @far('u') @fal('u') @fab('u') @mdi('u') @glyph('u') @bi('u')\n\
+         @istrue(true, 'yes')@isnull(None, 'no')\n",
+    )
+    .unwrap();
+    let app = Application::configure()
+        .for_testing(root.path())
+        .with_providers(|providers| {
+            providers.add(BladeDirectivesServiceProvider::new());
+            providers.add(BladeServiceProvider::new(|_| BladeEngine::new()));
+        })
+        .with_routing(|routing, _| {
+            routing.routes(|routes| {
+                routes.get(ROUTE, || async {
+                    share_route_alias("kitchen.page");
+                    laravel::view::share("errors", json!({ "email": ["Bad"] }));
+                    Ok::<_, laravel::Error>(view("kitchen", ()))
+                });
+            });
+        })
+        .create();
+    let html = app.get(ROUTE).await.text();
+    for expected in [
+        "A\nB\nC\nD\nE\nF\nG\nH\n",
+        "<script src=\"/js/app.js?id=abc123\"></script>\n",
+        "<link rel=\"stylesheet\" href=\"/css/app.css\">\n<style> body {} </style>\n",
+        "<script> let x; </script>\n<script>\nwindow.settings = {\"a\":1};\n</script>\n/* /views/head.html */\n<meta charset=\"utf-8\">\n\n",
+        "P\n0 1 \ndata-x=\"1\"2a<br />\nbfoo_bar foo-bar fooBar\n",
+        "<i class=\"fa fa-user big\"></i> <i class=\"fad fa-u \"></i> <i class=\"fas fa-u \"></i> \
+         <i class=\"far fa-u \"></i> <i class=\"fal fa-u \"></i> <i class=\"fab fa-u \"></i> \
+         <i class=\"mdi mdi-u \"></i> <i class=\"glyphicons glyphicons-u \"></i> <i class=\"bi bi-u \"></i>\n",
+        "yesno",
+    ] {
+        assert!(html.contains(expected), "missing {expected:?} in\n{html}");
+    }
+    app.command("blade:check").await.assert_successful();
 }

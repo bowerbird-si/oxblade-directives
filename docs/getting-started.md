@@ -1,6 +1,6 @@
 # Getting started
 
-This page shows how to add oxblade-directives to a project and where to go from there.
+This page shows how to add oxblade-directives to a standalone oxblade environment or to a Laravel for Rust application, and how to configure the directives that read files.
 
 Add the crate:
 
@@ -9,4 +9,72 @@ Add the crate:
 oxblade-directives = { git = "https://github.com/bowerbird-si/oxblade-directives" }
 ```
 
-Then follow the quick start in the [README](https://github.com/bowerbird-si/oxblade-directives#quick-start).
+Until the first release the crate installs from Git.
+
+## Directives on their own
+
+Any oxblade environment can use the directives. Register them before `build()`:
+
+```rust
+use oxblade::{engine::Environment, loader::MemoryLoader};
+use oxblade_directives::Assets;
+
+let blade = oxblade_directives::register(Environment::builder(MemoryLoader::new()))?
+    .build();
+```
+
+`@mix` and `@inline` read files from a public directory. `register` uses no directory, so they fail the render until you pass one:
+
+```rust
+let assets = Assets::new().public_dir("public");
+let blade = oxblade_directives::register_with(Environment::builder(loader), &assets)?.build();
+```
+
+`@routeis`, `@routeisnot` and `@haserror` read the current route and the validation errors through the Laravel adapter. Outside a Laravel for Rust application they fail the render.
+
+## In a Laravel for Rust application
+
+Enable the `laravel` feature and add the package's provider next to the Blade provider:
+
+```toml
+[dependencies]
+oxblade-directives = { git = "https://github.com/bowerbird-si/oxblade-directives", features = ["laravel"] }
+```
+
+```rust
+use oxblade_directives::BladeDirectivesServiceProvider;
+use oxblade_laravel::{BladeEngine, BladeServiceProvider};
+
+providers.add(BladeDirectivesServiceProvider::new());
+providers.add(BladeServiceProvider::new(|_| BladeEngine::new()));
+```
+
+Every `.blade.html` view then has the directives. The provider reads two settings from the application configuration when it boots:
+
+- the public directory, for `@mix` and `@inline`;
+- `app.debug`: with it on, a Mix entry that is missing from the manifest fails the render; with it off, `@mix` prints the path it was given, as Laravel does.
+
+Laravel's `app.mix_url` and `app.mix_hot_proxy_url` have no setting of their own in Laravel for Rust. To serve a Mix build from another host, store an `Assets` value in the configuration before the providers run; the provider reads only these two fields of it:
+
+```rust
+use oxblade_directives::Assets;
+
+config.set(Assets::new().mix_url("https://cdn.example.com"));
+```
+
+## What `@mix` reads
+
+`@mix` follows Laravel's `Mix` class. In the public directory it looks for:
+
+- a `hot` file with the URL of the development server: `@mix` then points there, as `//localhost:8080/js/app.js`, unless `app.mix_hot_proxy_url` is set;
+- otherwise `mix-manifest.json`, which maps each entry to its versioned path: `@mix('/js/app.js')` prints `<script src="/js/app.js?id=abc123"></script>`.
+
+Without a manifest the render fails. A missing entry returns the path when `app.debug` is off and fails the render when it is on.
+
+## Check templates
+
+`blade:check` knows the directives and their arguments, as it knows the rest of Blade. A wrong number of arguments, such as `@typeof(1)`, is reported before deploy.
+
+## Go on
+
+[Directives](directives.md) lists every directive with its output, and [Migrating from PHP](migrating-from-php.md) shows each PHP form next to its Rust form.

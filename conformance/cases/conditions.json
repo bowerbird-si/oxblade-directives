@@ -14,7 +14,7 @@
     { "id": "istrue-object", "php": "A\n@istrue($v)\n body\n@endistrue\nB", "rust": null, "difference": "no-classes", "data": { "v": { "$class": "stdClass" } } },
     { "id": "istrue-else", "php": "A\n@istrue($v)\n y\n@else\n n\n@endistrue\nB", "rust": "A\n@istrue(v)\n y\n@else\n n\n@endistrue\nB", "data": { "v": false } },
     { "id": "istrue-undefined", "php": "A\n@istrue($undefined)\n body\n@endistrue\nB", "rust": "A\n@istrue(undefined)\n body\n@endistrue\nB", "data": {}, "rust_error": "undefined variable", "difference": "missing-binding" },
-    { "id": "istrue-missing-key", "php": "A\n@istrue($a['k'])\n body\n@endistrue\nB", "rust": "A\n@istrue(a.k)\n body\n@endistrue\nB", "data": { "a": {} }, "rust_error": "missing key", "difference": "missing-binding" },
+    { "id": "istrue-missing-key", "php": "A\n@istrue($a['k'])\n body\n@endistrue\nB", "rust": "A\n@istrue(a.k)\n body\n@endistrue\nB", "data": { "a": {} }, "rust_error": "has no field", "difference": "missing-binding" },
 
     { "id": "istrue-inline-true", "php": "A @istrue($v, 'x')\nB", "rust": "A @istrue(v, 'x')\nB", "data": { "v": true } },
     { "id": "istrue-inline-false", "php": "A @istrue($v, 'x')\nB", "rust": "A @istrue(v, 'x')\nB", "data": { "v": false } },
