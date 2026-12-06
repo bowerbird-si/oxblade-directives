@@ -57,14 +57,15 @@ pub fn register_with<L: Loader>(
 }
 
 /// `@repeat`, and the two-argument `@istrue($v, 'x')` and its siblings: a block around an echo.
-fn templates<L: Loader>(
-    blade: EnvironmentBuilder<L>,
-) -> Result<EnvironmentBuilder<L>> {
+fn templates<L: Loader>(blade: EnvironmentBuilder<L>) -> Result<EnvironmentBuilder<L>> {
     blade
         // PHP's `for ($iteration = 0; $iteration < (int) $n; $iteration++)`.
         .directive("repeat", "@for (iteration in 0..php::intval({0}))")?
         .directive("endrepeat", "@endfor")?
-        .directive("directives::istrue", "@istrue({0}){{ directives::echo({1}) }}@endistrue")?
+        .directive(
+            "directives::istrue",
+            "@istrue({0}){{ directives::echo({1}) }}@endistrue",
+        )?
         .directive(
             "directives::isfalse",
             "@isfalse({0}){{ directives::echo({1}) }}@endisfalse",
@@ -80,19 +81,14 @@ fn templates<L: Loader>(
 }
 
 /// The directives whose output ends in a PHP tag, so the newline after them is dropped.
-fn printing<L: Loader>(
-    blade: EnvironmentBuilder<L>,
-    assets: &Assets,
-) -> Result<EnvironmentBuilder<L>> {
+fn printing<L: Loader>(blade: EnvironmentBuilder<L>, assets: &Assets) -> Result<EnvironmentBuilder<L>> {
     let assets = Arc::new(assets.clone());
     let blade = blade
         .directive_fn_with_signature(
             "mix",
             {
                 let assets = Arc::clone(&assets);
-                move |args, out, _| {
-                    out.escaped(&assets.mix(php::string_arg("@mix", args.values(), 0)?)?)
-                }
+                move |args, out, _| out.escaped(&assets.mix(php::string_arg("@mix", args.values(), 0)?)?)
             },
             signature(&[TypeDesc::String]),
         )?
@@ -126,20 +122,19 @@ fn printing<L: Loader>(
             },
             signature(&[TypeDesc::Any]),
         )?;
-    ["kebab", "snake", "camel"].into_iter().try_fold(blade, |blade, name| {
-        blade.directive_fn_with_signature(
-            name,
-            move |args, out, _| out.escaped(&case(name, args)?),
-            signature(&[TypeDesc::String]),
-        )
-    })
+    ["kebab", "snake", "camel"]
+        .into_iter()
+        .try_fold(blade, |blade, name| {
+            blade.directive_fn_with_signature(
+                name,
+                move |args, out, _| out.escaped(&case(name, args)?),
+                signature(&[TypeDesc::String]),
+            )
+        })
 }
 
 /// The directives whose output ends in HTML, so the newline after them stays.
-fn tags<L: Loader>(
-    blade: EnvironmentBuilder<L>,
-    assets: &Assets,
-) -> Result<EnvironmentBuilder<L>> {
+fn tags<L: Loader>(blade: EnvironmentBuilder<L>, assets: &Assets) -> Result<EnvironmentBuilder<L>> {
     let assets = Arc::new(assets.clone());
     let inline = {
         let assets = Arc::clone(&assets);
@@ -157,15 +152,13 @@ fn tags<L: Loader>(
         .tag("window", &[TypeDesc::String, TypeDesc::Any], html(window))?
         .tag("inline", &[TypeDesc::String], inline)?
         .tag("directives::mixtag", &[TypeDesc::String], mixtag)?;
-    ICONS
-        .into_iter()
-        .try_fold(blade, |blade, (name, class, prefix)| {
-            blade.tag(
-                name,
-                &[TypeDesc::String, optional_string()],
-                html(move |args| icon(name, class, prefix, args)),
-            )
-        })
+    ICONS.into_iter().try_fold(blade, |blade, (name, class, prefix)| {
+        blade.tag(
+            name,
+            &[TypeDesc::String, optional_string()],
+            html(move |args| icon(name, class, prefix, args)),
+        )
+    })
 }
 
 /// `@fa` and its siblings: the directive, the class of its icon font, and the prefix of its icon
@@ -204,19 +197,13 @@ trait Tags {
 
 impl<L: Loader> Tags for EnvironmentBuilder<L> {
     fn tag(mut self, name: &str, parameters: &[TypeDesc], helper: Helper) -> Result<Self> {
-        self = self.helper_with_signature(
-            name,
-            helper,
-            Signature::new(parameters.to_vec(), TypeDesc::Html),
-        );
+        self = self.helper_with_signature(name, helper, Signature::new(parameters.to_vec(), TypeDesc::Html));
         self.directive_helper(name, false)
     }
 }
 
 /// Wraps a function that returns HTML as a helper whose result is trusted markup.
-fn html(
-    render: impl Fn(&[Value<'_>]) -> Result<String> + Send + Sync + 'static,
-) -> Helper {
+fn html(render: impl Fn(&[Value<'_>]) -> Result<String> + Send + Sync + 'static) -> Helper {
     let helper: Helper = Arc::new(move |args| Ok(Value::html(render(args)?)));
     helper
 }
@@ -260,10 +247,7 @@ fn style(args: &[Value<'_>]) -> Result<String> {
 fn script(args: &[Value<'_>]) -> Result<String> {
     match args {
         [] => Ok("<script>".to_owned()),
-        [path] => Ok(format!(
-            "<script src=\"{}\"></script>",
-            e(&php::strval(path)?)
-        )),
+        [path] => Ok(format!("<script src=\"{}\"></script>", e(&php::strval(path)?))),
         _ => Err(arity("@script", "no argument or a script path", args.len())),
     }
 }
@@ -282,9 +266,7 @@ fn window(args: &[Value<'_>]) -> Result<String> {
     // PHP's `json_encode` flags plus `JSON_HEX_TAG`: a value can't close the `<script>` element.
     let encoded = json(value, Some(JsonFlags::HEX_TAG), None)
         .map_err(|error| fault(format!("@window cannot encode its value: {error}")))?;
-    Ok(format!(
-        "<script>\nwindow.{name} = {encoded};\n</script>"
-    ))
+    Ok(format!("<script>\nwindow.{name} = {encoded};\n</script>"))
 }
 
 fn is_identifier(name: &str) -> bool {
@@ -384,6 +366,5 @@ fn case(name: &str, args: DirectiveArgs<'_, '_>) -> Result<String> {
 
 /// Calls a built-in template function.
 fn call<'a>(name: &str, value: Value<'a>) -> Result<Value<'a>> {
-    library::function(name, vec![Arg::Value(value)])
-        .ok_or_else(|| fault(format!("{name} is unavailable")))?
+    library::function(name, vec![Arg::Value(value)]).ok_or_else(|| fault(format!("{name} is unavailable")))?
 }

@@ -66,7 +66,7 @@ A binding that doesn't exist fails the render, where PHP's `isset()` would be fa
 @endrouteisnot
 ```
 
-PHP matches with `fnmatch()`, which also understands `?`, `[…]` and `\`; here only `*` is a wildcard, and a route without a name never matches.
+PHP matches with `fnmatch()`, which also understands `?`, `[…]` and `\`; here only `*` is a wildcard, because the Laravel adapter gives a package the current route through its `route_is()` helper alone ([oxblade#120](https://github.com/bowerbird-si/oxblade/issues/120) asks for the route name itself). A route without an alias never matches.
 
 ### `@haserror`
 

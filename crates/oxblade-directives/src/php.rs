@@ -26,9 +26,10 @@ pub(crate) fn boolval(value: &Value<'_>) -> bool {
         Value::Map(fields) => !fields.is_empty(),
         Value::Json(serde_json::Value::Null) => false,
         Value::Json(serde_json::Value::Bool(value)) => *value,
-        Value::Json(serde_json::Value::Number(number)) => number
-            .as_i64()
-            .map_or_else(|| number.as_f64().is_some_and(|value| value != 0.0), |value| value != 0),
+        Value::Json(serde_json::Value::Number(number)) => number.as_i64().map_or_else(
+            || number.as_f64().is_some_and(|value| value != 0.0),
+            |value| value != 0,
+        ),
         Value::Json(serde_json::Value::String(text)) => nonempty_string(text),
         Value::Json(serde_json::Value::Array(items)) => !items.is_empty(),
         Value::Json(serde_json::Value::Object(fields)) => !fields.is_empty(),
@@ -87,20 +88,22 @@ pub(crate) fn strval(value: &Value<'_>) -> Result<String> {
         Value::Str(text) | Value::Html(text) => Ok(text.to_string()),
         Value::Json(serde_json::Value::String(text)) => Ok(text.clone()),
         // PHP prints floats through its own precision rules; the engine's `php::strval` has them.
-        Value::Float(_) | Value::Json(serde_json::Value::Number(_)) => oxblade::library::function(
-            "php::strval",
-            vec![Arg::Value(value.clone())],
-        )
-        .ok_or_else(|| fault("php::strval is unavailable"))?
-        .and_then(|value| value.display()),
+        Value::Float(_) | Value::Json(serde_json::Value::Number(_)) => {
+            oxblade::library::function("php::strval", vec![Arg::Value(value.clone())])
+                .ok_or_else(|| fault("php::strval is unavailable"))?
+                .and_then(|value| value.display())
+        }
         Value::Object(object) => match object.underlying() {
             Some(value) => strval(value),
             None => object.display(),
         },
-        Value::List(_) | Value::Map(_) | Value::Json(serde_json::Value::Array(_))
-        | Value::Json(serde_json::Value::Object(_)) => {
-            Err(fault(format!("{} cannot be converted to a string", value.type_name())))
-        }
+        Value::List(_)
+        | Value::Map(_)
+        | Value::Json(serde_json::Value::Array(_))
+        | Value::Json(serde_json::Value::Object(_)) => Err(fault(format!(
+            "{} cannot be converted to a string",
+            value.type_name()
+        ))),
     }
 }
 

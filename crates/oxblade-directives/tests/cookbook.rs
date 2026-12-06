@@ -165,10 +165,7 @@ async fn versioned_and_inline_assets() {
         .with_routing(|routing, _| {
             routing.routes(|routes| {
                 routes.get("/landing", || async {
-                    Ok::<_, laravel::Error>(view(
-                        "landing",
-                        json!({ "hero": "/img/hero.jpg", "flag": true }),
-                    ))
+                    Ok::<_, laravel::Error>(view("landing", json!({ "hero": "/img/hero.jpg", "flag": true })))
                 });
             });
         })

@@ -9,13 +9,9 @@
 
 use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
 
-use laravel::{
-    Application, http::Request,
-    testing::MakesHttpRequests,
-    view::view,
-};
+use laravel::{Application, http::Request, testing::MakesHttpRequests, view::view};
 use oxblade::{engine::Environment, error::Error, loader::MemoryLoader};
-use oxblade_directives::{Assets, register_with, BladeDirectivesServiceProvider};
+use oxblade_directives::{Assets, BladeDirectivesServiceProvider, register_with};
 use oxblade_laravel::{BladeEngine, BladeServiceProvider, share_route_alias};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -45,7 +41,8 @@ const DIFFERENCES: &[(&str, &str)] = &[
 ];
 
 const ROOT: &str = env!("CARGO_MANIFEST_DIR");
-const DEFAULT_MANIFEST: &str = r#"{"/js/app.js": "/js/app.js?id=abc123", "/css/app.css": "/css/app.css?id=def456"}"#;
+const DEFAULT_MANIFEST: &str =
+    r#"{"/js/app.js": "/js/app.js?id=abc123", "/css/app.css": "/css/app.css?id=def456"}"#;
 
 #[derive(Deserialize)]
 struct Cases {
@@ -97,7 +94,11 @@ fn load(group: &str) -> Vec<(Case, Outcome)> {
     };
     let cases: Cases = serde_json::from_str(&read("cases")).unwrap();
     let fixture: Fixture = serde_json::from_str(&read("fixtures")).unwrap();
-    assert_eq!(cases.cases.len(), fixture.cases.len(), "{group}: the fixture is stale");
+    assert_eq!(
+        cases.cases.len(),
+        fixture.cases.len(),
+        "{group}: the fixture is stale"
+    );
     cases
         .cases
         .into_iter()
@@ -202,20 +203,32 @@ async fn compare(group: &str, case: &Case, outcome: &Outcome) {
     };
     match (&case.rust_error, &actual) {
         (Some(expected), Err(error)) => {
-            assert!(error.contains(expected), "{group}/{}: {error} should contain {expected:?}", case.id);
+            assert!(
+                error.contains(expected),
+                "{group}/{}: {error} should contain {expected:?}",
+                case.id
+            );
             if outcome.error.is_none() {
                 documented(group, case);
             }
         }
         (Some(expected), Ok(output)) => {
-            panic!("{group}/{}: rendered {output:?} where {expected:?} was expected", case.id)
+            panic!(
+                "{group}/{}: rendered {output:?} where {expected:?} was expected",
+                case.id
+            )
         }
         (None, Err(error)) => {
             panic!("{group}/{}: PHP {php}; here it failed: {error}", case.id)
         }
         (None, Ok(output)) => match &case.rust_out {
             Some(expected) => {
-                assert_eq!(output.as_str(), expected.as_str(), "{group}/{}: the port's own output changed", case.id);
+                assert_eq!(
+                    output.as_str(),
+                    expected.as_str(),
+                    "{group}/{}: the port's own output changed",
+                    case.id
+                );
                 assert!(
                     outcome.html.as_deref() != Some(output.as_str()),
                     "{group}/{}: matches PHP now; drop rust_out and the difference",
@@ -292,7 +305,10 @@ async fn render_route(case: &Case) -> Result<String, String> {
     if status.as_u16() == 200 {
         Ok(text)
     } else {
-        Err(format!("HTTP {status}: {}", text.chars().take(400).collect::<String>()))
+        Err(format!(
+            "HTTP {status}: {}",
+            text.chars().take(400).collect::<String>()
+        ))
     }
 }
 
@@ -343,7 +359,11 @@ async fn dump_and_dd_show_php_s_behaviour_and_the_port_s() {
     for (case, outcome) in load("debug") {
         assert!(case.debug, "debug/{} is not a debug case", case.id);
         documented("debug", &case);
-        assert!(outcome.exit.is_some(), "debug/{}: PHP's output is missing", case.id);
+        assert!(
+            outcome.exit.is_some(),
+            "debug/{}: PHP's output is missing",
+            case.id
+        );
     }
     // PHP prints the dump and, for `@dd`, ends the script. oxblade prints its own format in
     // debug renders only, and `@dd` stops the render with an error.

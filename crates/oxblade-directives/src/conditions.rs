@@ -6,11 +6,7 @@
 use std::sync::Arc;
 
 use oxblade::{
-    check::Signature,
-    engine::EnvironmentBuilder,
-    error::Result,
-    loader::Loader,
-    shape::TypeDesc,
+    check::Signature, engine::EnvironmentBuilder, error::Result, loader::Loader, shape::TypeDesc,
     value::Value,
 };
 
@@ -20,23 +16,13 @@ type Check = fn(&[Value<'_>]) -> Result<bool>;
 
 trait Conditions {
     /// Registers a condition and the helper of the same name that backs it.
-    fn value_condition(
-        self,
-        name: &str,
-        parameters: Vec<TypeDesc>,
-        check: Check,
-    ) -> Result<Self>
+    fn value_condition(self, name: &str, parameters: Vec<TypeDesc>, check: Check) -> Result<Self>
     where
         Self: Sized;
 }
 
 impl<L: Loader> Conditions for EnvironmentBuilder<L> {
-    fn value_condition(
-        mut self,
-        name: &str,
-        parameters: Vec<TypeDesc>,
-        check: Check,
-    ) -> Result<Self> {
+    fn value_condition(mut self, name: &str, parameters: Vec<TypeDesc>, check: Check) -> Result<Self> {
         self = self.helper_with_signature(
             name,
             Arc::new(move |args| Ok(Value::Bool(check(args)?))),
@@ -90,10 +76,7 @@ fn isnotnull(args: &[Value<'_>]) -> Result<bool> {
 /// PHP's `gettype($v) == $type`.
 fn type_of(args: &[Value<'_>]) -> Result<bool> {
     let [value, expected] = args else {
-        return Err(fault(format!(
-            "typeof expects two arguments, got {}",
-            args.len()
-        )));
+        return Err(fault(format!("typeof expects two arguments, got {}", args.len())));
     };
     Ok(php::string_loose_eq(php::gettype(value), expected))
 }
@@ -163,14 +146,20 @@ mod tests {
             assert_eq!(render(template, data), "");
         }
         // PHP's loose `==`: a truthy right-hand side matches any type name.
-        assert_eq!(render("@typeof(x, t)y @endtypeof", json!({ "x": 1, "t": true })), "y");
+        assert_eq!(
+            render("@typeof(x, t)y @endtypeof", json!({ "x": 1, "t": true })),
+            "y"
+        );
         assert_eq!(render("@typeof(x, t)y @endtypeof", json!({ "x": 1, "t": 1 })), "");
     }
 
     #[test]
     fn the_inline_form_echoes_only_when_the_condition_holds() {
         let template = "@istrue(v, text)@isfalse(v, text)@isnull(v, text)@isnotnull(v, text)";
-        assert_eq!(render(template, json!({ "v": 1, "text": "<b>" })), "&lt;b&gt;&lt;b&gt;");
+        assert_eq!(
+            render(template, json!({ "v": 1, "text": "<b>" })),
+            "&lt;b&gt;&lt;b&gt;"
+        );
         assert_eq!(render(template, json!({ "v": null, "text": "x" })), "x");
         // The operand isn't evaluated on the false branch.
         assert_eq!(render("@istrue(false, missing)", json!({})), "");

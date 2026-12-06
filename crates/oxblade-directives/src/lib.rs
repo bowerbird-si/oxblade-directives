@@ -33,9 +33,9 @@ mod precompiler;
 
 mod assets;
 
+pub use assets::Assets;
 #[cfg(feature = "blade")]
 pub use blade::{register, register_with};
-pub use assets::Assets;
 #[cfg(feature = "laravel")]
 pub use laravel::BladeDirectivesServiceProvider;
 

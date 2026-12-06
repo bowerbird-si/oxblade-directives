@@ -94,12 +94,7 @@ impl Assets {
             return Ok(self.hot_url(&url, &path));
         }
         let manifest = public.join("mix-manifest.json");
-        let invalid = |what: &str| {
-            fault(format!(
-                "Mix manifest {what} at: {}",
-                manifest.display()
-            ))
-        };
+        let invalid = |what: &str| fault(format!("Mix manifest {what} at: {}", manifest.display()));
         let text = fs::read_to_string(&manifest).map_err(|_| invalid("not found"))?;
         let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
         let manifest: Json = serde_json::from_str(text).map_err(|_| invalid("is not valid JSON"))?;
@@ -118,7 +113,7 @@ impl Assets {
         let url = php_rtrim(url);
         match url.split_once(':') {
             // Laravel keeps the URL scheme-relative: `http://localhost:8080` gives `//localhost:8080`.
-            Some((scheme, rest)) if matches!(scheme, "http" | "https") => format!("{rest}{path}"),
+            Some(("http" | "https", rest)) => format!("{rest}{path}"),
             _ => format!("//localhost:8080{path}"),
         }
     }
@@ -138,14 +133,22 @@ impl Assets {
     pub(crate) fn inline(&self, path: &str) -> Result<String> {
         let public = self.directory()?;
         let reject = |what: &str| fault(format!("@inline {what}: {path}"));
-        let root = fs::canonicalize(public)
-            .map_err(|_| fault(format!("@inline cannot read the public directory {}", public.display())))?;
+        let root = fs::canonicalize(public).map_err(|_| {
+            fault(format!(
+                "@inline cannot read the public directory {}",
+                public.display()
+            ))
+        })?;
         let file = fs::canonicalize(public.join(path.trim_start_matches('/')))
             .map_err(|_| reject("cannot read the file"))?;
         if !file.starts_with(&root) {
             return Err(reject("reads files inside the public directory only"));
         }
-        if fs::metadata(&file).map_err(|_| reject("cannot read the file"))?.len() > MAX_INLINE_BYTES {
+        if fs::metadata(&file)
+            .map_err(|_| reject("cannot read the file"))?
+            .len()
+            > MAX_INLINE_BYTES
+        {
             return Err(reject("file is too large"));
         }
         let bytes = fs::read(&file).map_err(|_| reject("cannot read the file"))?;
@@ -184,7 +187,8 @@ mod tests {
         (dir, assets)
     }
 
-    const MANIFEST: &str = r#"{"/js/app.js": "/js/app.js?id=abc123", "/css/app.css": "/css/app.css?id=def456"}"#;
+    const MANIFEST: &str =
+        r#"{"/js/app.js": "/js/app.js?id=abc123", "/css/app.css": "/css/app.css?id=def456"}"#;
 
     #[test]
     fn mix_reads_the_manifest_and_prefixes_the_url() {
@@ -214,7 +218,10 @@ mod tests {
         assert!(error.message.starts_with("Mix manifest not found at:"), "{error}");
         let (_dir, assets) = public(&[("mix-manifest.json", "{")]);
         let error = assets.mix("/js/app.js").unwrap_err();
-        assert!(error.message.starts_with("Mix manifest is not valid JSON at:"), "{error}");
+        assert!(
+            error.message.starts_with("Mix manifest is not valid JSON at:"),
+            "{error}"
+        );
         let error = Assets::new().mix("/js/app.js").unwrap_err();
         assert_eq!(error.message, "@mix and @inline need a public directory");
     }

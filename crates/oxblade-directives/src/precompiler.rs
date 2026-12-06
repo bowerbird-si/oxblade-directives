@@ -94,10 +94,7 @@ fn rewrite_directive(directive: &Directive<'_>) -> Option<String> {
         "endrouteis" => Some("@endif".to_owned()),
         "routeisnot" => Some(format!("@unless (route_is({}))", trimmed.unwrap_or_default())),
         "endrouteisnot" => Some("@endunless".to_owned()),
-        "haserror" => Some(format!(
-            "@if (error({}).is_some())",
-            trimmed.unwrap_or_default()
-        )),
+        "haserror" => Some(format!("@if (error({}).is_some())", trimmed.unwrap_or_default())),
         "endhaserror" => Some("@endif".to_owned()),
         _ => None,
     }
@@ -311,10 +308,7 @@ mod tests {
             rewrite("A @istrue($v, 'x')\nB"),
             "A @directives::istrue($v, 'x')\nB"
         );
-        assert_eq!(
-            rewrite("@isnull( v , name )"),
-            "@directives::isnull(v , name)"
-        );
+        assert_eq!(rewrite("@isnull( v , name )"), "@directives::isnull(v , name)");
         assert_eq!(
             rewrite("@isnotnull($v, items.len(), 'ignored')"),
             "@directives::isnotnull($v, items.len(), 'ignored')"
@@ -379,10 +373,7 @@ mod tests {
         assert_eq!(rewrite("@endrouteis"), "@endif");
         assert_eq!(rewrite("@routeisnot('a')"), "@unless (route_is('a'))");
         assert_eq!(rewrite("@endrouteisnot"), "@endunless");
-        assert_eq!(
-            rewrite("@haserror('email')"),
-            "@if (error('email').is_some())"
-        );
+        assert_eq!(rewrite("@haserror('email')"), "@if (error('email').is_some())");
         assert_eq!(rewrite("@endhaserror"), "@endif");
         assert_eq!(rewrite("@routeis ('a')"), "@if (route_is('a'))");
         assert_eq!(rewrite("@routeis"), "@if (route_is())");
@@ -429,18 +420,12 @@ mod tests {
             "a\r\n@if (route_is('a')) b\r\n@directives::istrue($v, 'x')\r\nc"
         );
         let multiline = "@istrue($v,\n  'x')\n";
-        assert_eq!(
-            rewrite(multiline),
-            "@directives::istrue($v,\n  'x')\n"
-        );
+        assert_eq!(rewrite(multiline), "@directives::istrue($v,\n  'x')\n");
     }
 
     #[test]
     fn markers_of_masked_regions_are_untouched() {
         let source = "\0oxblade:0\0@routeis('a')\0oxblade:1\0";
-        assert_eq!(
-            rewrite(source),
-            "\0oxblade:0\0@if (route_is('a'))\0oxblade:1\0"
-        );
+        assert_eq!(rewrite(source), "\0oxblade:0\0@if (route_is('a'))\0oxblade:1\0");
     }
 }
