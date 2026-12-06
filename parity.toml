@@ -290,7 +290,7 @@ tests = [
 ]
 
 [[ability]]
-id = "directive.dataAttributes"
+id = "directive.data-attributes"
 upstream = "@dataAttributes(['testing' => 123])"
 status = "covered"
 core = true

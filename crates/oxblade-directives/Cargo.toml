@@ -1,9 +1,9 @@
 [package]
 name = "oxblade-directives"
-description = "Rust port of appstract/laravel-blade-directives: handy extra Blade directives for oxblade and Laravel for Rust."
+description = "Rust port of appstract/laravel-blade-directives: handy extra Blade directives for oxblade and Laravel for Rust. Community package, not affiliated with Laravel."
 documentation = "https://docs.rs/oxblade-directives"
 readme = "README.md"
-keywords = ["oxblade-directives", "laravel-blade-direct", "appstract"]
+keywords = ["laravel", "oxblade-directives", "blade", "appstract", "laravel-blade-direct"]
 categories = ["web-programming"]
 include = ["src/**", "examples/**", "README.md", "LICENSE", "NOTICE", "Cargo.toml"]
 version.workspace = true

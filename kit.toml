@@ -12,7 +12,7 @@ language = "rust"
 kind = "port"
 description = "Rust port of appstract/laravel-blade-directives: handy extra Blade directives for oxblade and Laravel for Rust."
 status = "pre-release"          # pre-release until the first release, then alpha | beta | stable
-laravel = false
+laravel = true
 maintenance = "active"          # active | maintenance | unmaintained
 security_sensitive = false
 trust_line = false              # the maintainers' decision; shows the trust line in the README
@@ -22,9 +22,17 @@ used_in_bowerbird = false       # true only when Bowerbird runs it
 listed = false                  # true once the package's listing on oss.bowerbird.si is approved; the site lists only packages with true
 scorecard_badge = false         # true once an OpenSSF Scorecard report is published
 
+[[readme.related]]
+package = "oxblade"
+why = "The Blade template engine these directives extend"
+
+[[readme.related]]
+package = "oxblade-icons"
+why = "SVG icon components for the same templates"
+
 [ci]
 services = []                   # postgres, redis, mysql: started by `kit ci` in CI
-run_examples = []               # examples to run, not just build
+run_examples = ["quickstart"]   # examples to run, not just build
 
 [ci.env]
 # TEST_DATABASE_URL = "{postgres_url}"
