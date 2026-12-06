@@ -445,4 +445,14 @@ async fn the_provider_registers_every_directive() {
         yesno";
     assert_eq!(html, expected);
     app.command("blade:check").await.assert_successful();
+
+    // A wrong number of arguments is a finding before deploy, not a failed render.
+    std::fs::write(
+        root.path().join("resources/views/broken.blade.html"),
+        "@typeof(1)x @endtypeof\n",
+    )
+    .unwrap();
+    let report = app.command("blade:check").await;
+    report.assert_failed();
+    assert!(report.output().contains("typeof"), "{}", report.output());
 }

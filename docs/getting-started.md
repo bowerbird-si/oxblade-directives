@@ -77,4 +77,4 @@ Without a manifest the render fails. A missing entry returns the path when `app.
 
 ## Go on
 
-[Directives](directives.md) lists every directive with its output, and [Migrating from PHP](migrating-from-php.md) shows each PHP form next to its Rust form.
+[Directives](directives.md) lists every directive with its output. [Cookbook](cookbook.md) builds three pages with them: a profile, a page with versioned and inline assets, and a checkout form. [Migrating from PHP](migrating-from-php.md) shows each PHP form next to its Rust form, and [Troubleshooting](troubleshooting.md) explains the errors a render can fail with.

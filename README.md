@@ -178,7 +178,7 @@ through the Laravel adapter, so they need a Laravel for Rust application. See th
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-32 tests · 170 PHP fixtures (counted by `kit readme`)
+35 tests · 170 PHP fixtures (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

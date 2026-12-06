@@ -1,0 +1,66 @@
+# The package's home page on oss.bowerbird.si (the docs site reads it at a pinned commit). The docs overview is
+# docs/index.md. Keep the claims in step with the README.
+
+tagline = "Handy extra Blade directives for oxblade: @istrue, @routeis, @mix, @pushonce, @fa and more."
+lead = "A Rust port of appstract/laravel-blade-directives for oxblade and Laravel for Rust: the same 46 directive names and the same output, with Rust expressions in place of PHP's. Output is checked against 170 fixtures that PHP itself generates, and every deliberate difference is documented."
+install = "cargo add oxblade-directives --git https://github.com/bowerbird-si/oxblade-directives"
+
+[[feature]]
+title = "The PHP package's directives"
+text = "`@istrue`, `@isfalse`, `@isnull`, `@isnotnull`, `@typeof`, `@routeis`, `@haserror`, `@mix`, `@style`, `@script`, `@window`, `@inline`, `@pushonce`, `@repeat`, `@fa`, `@dataAttributes`, `@count`, `@nl2br` and the rest, under the same names."
+
+[[feature]]
+title = "PHP is the oracle"
+text = "170 cases are rendered by Laravel 13.45 with the PHP package and by this crate, and the output is compared byte for byte."
+
+[[feature]]
+title = "Conditions with PHP's rules"
+text = "`@istrue` uses PHP's truthiness and treats `None` as unset; `@typeof` compares with `gettype()` names; `@haserror` reads the default error bag."
+
+[[feature]]
+title = "Assets"
+text = "`@mix` follows Laravel's Mix class with its manifest and hot file, `@inline` prints a public file, and `@window` assigns a JSON value."
+
+[[feature]]
+title = "Escaped by default"
+text = "Values the directives print are HTML-escaped, where the PHP package printed them raw. Trusted HTML passes as it is."
+
+[[feature]]
+title = "Checked before deploy"
+text = "`blade:check` knows every directive and its arguments, so a wrong number of arguments fails in CI."
+
+[[example]]
+title = "A profile page"
+text = "Each block shows only when its condition holds."
+lang = "blade"
+code = """
+<h1>{{ name }}</h1>
+@istrue(member)
+    <p class="badge">@fas('check') Member</p>
+@endistrue
+@isnull(company)
+    <p>No company yet.</p>
+@endisnull
+"""
+
+[[example]]
+title = "Versioned assets"
+text = "The tag comes from `public/mix-manifest.json`; the block keeps its own newline."
+lang = "blade"
+code = """
+@mix('/css/app.css')
+@style
+    .hero { background-image: url({{ hero }}) }
+@endstyle
+@inline('/js/analytics.js')
+"""
+
+[[example]]
+title = "One script per page"
+text = "The stack is `js` and the group is `checkout`: later pushes of the group are skipped."
+lang = "blade"
+code = """
+@routeis('checkout.*')
+    @pushonce('js:checkout')<script src="/js/checkout.js"></script> @endpushonce
+@endrouteis
+"""
