@@ -68,6 +68,7 @@ struct Directive<'s> {
     args: Option<Arguments<'s>>,
 }
 
+#[derive(Clone, Copy)]
 struct Arguments<'s> {
     text: &'s str,
     end: usize,
@@ -80,7 +81,7 @@ fn rewrite_directive(directive: &Directive<'_>) -> Option<String> {
         let args = trimmed?;
         // The template directive splits the arguments as expressions; a comma at the top level
         // is what tells the inline form from the block.
-        return (split_args(args).len() >= 2).then(|| format!("@{INTERNAL}{name}({args})"));
+        return (top_level_commas(args) > 0).then(|| format!("@{INTERNAL}{name}({args})"));
     }
     match name {
         "mix" => {
@@ -89,9 +90,9 @@ fn rewrite_directive(directive: &Directive<'_>) -> Option<String> {
                 .then(|| format!("@{INTERNAL}mixtag({expression})"))
         }
         "pushonce" => trimmed.and_then(pushonce),
-        "routeis" => Some(format!("@if (route_is({}))}", trimmed.unwrap_or_default())),
+        "routeis" => Some(format!("@if (route_is({}))", trimmed.unwrap_or_default())),
         "endrouteis" => Some("@endif".to_owned()),
-        "routeisnot" => Some(format!("@unless (route_is({}))}", trimmed.unwrap_or_default())),
+        "routeisnot" => Some(format!("@unless (route_is({}))", trimmed.unwrap_or_default())),
         "endrouteisnot" => Some("@endunless".to_owned()),
         "haserror" => Some(format!(
             "@if (error({}).is_some())",
@@ -108,7 +109,7 @@ fn rewrite_directive(directive: &Directive<'_>) -> Option<String> {
 /// on its second argument alone. The key carries both parts, so `js:shared` and `css:shared` are
 /// two groups, as in PHP.
 fn pushonce(expression: &str) -> Option<String> {
-    if split_args(expression).len() != 1 {
+    if top_level_commas(expression) != 0 {
         return None;
     }
     let quote @ (b'\'' | b'"') = *expression.as_bytes().first()? else {
@@ -383,7 +384,7 @@ mod tests {
         );
         assert_eq!(rewrite("@endhaserror"), "@endif");
         assert_eq!(rewrite("@routeis ('a')"), "@if (route_is('a'))");
-        assert_eq!(rewrite("@routeis"), "@if (route_is()))");
+        assert_eq!(rewrite("@routeis"), "@if (route_is())");
     }
 
     #[test]
@@ -399,13 +400,15 @@ mod tests {
     #[test]
     fn text_that_blade_leaves_alone_is_left_alone() {
         same("x@istrue($v, 'x')");
-        same("user@@routeis('a')");
+        // Blade's `\B@`: only the first `@` of `user@@routeis` follows a letter.
+        assert_eq!(rewrite("user@@routeis('a')"), "user@@if (route_is('a'))");
         same("@ISTRUE($v, 'x')");
         same("@routeis('a"); // unclosed
         same("@routeis ( ('a') ");
         same("mail@example.com @click");
         same("@routeisx('a')");
-        same("@unknown @routeis");
+        same("@unknown @routeisx");
+        assert_eq!(rewrite("@unknown @routeis"), "@unknown @if (route_is())");
         same("@directives::istrue($v, 'x')");
     }
 

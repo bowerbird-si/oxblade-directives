@@ -8,7 +8,7 @@ use oxblade::{
     engine::EnvironmentBuilder,
     error::Result,
     eval::Helper,
-    extend::DirectiveOutput,
+    extend::DirectiveArgs,
     library,
     loader::Loader,
     shape::TypeDesc,
@@ -17,16 +17,16 @@ use oxblade::{
 
 use crate::{
     assets::Assets,
-    php::{self, fault},
-    precompiler::{self, INTERNAL},
     conditions,
+    php::{self, fault},
+    precompiler,
 };
 
 /// Registers every directive, with the default asset settings.
 ///
 /// With these settings `@mix` and `@inline` fail until a public directory is set with
-/// [`register_with`]. `@routeis`, `@routeisnot` and `@haserror` need the Laravel adapter's
-/// helpers, so they work in a Laravel for Rust application.
+/// [`register_with`]. `@routeis`, `@routeisnot` and `@haserror` read request facts through the
+/// Laravel adapter's helpers, so they need a Laravel for Rust application.
 pub fn register<L: Loader>(blade: EnvironmentBuilder<L>) -> Result<EnvironmentBuilder<L>> {
     register_with(blade, &Assets::new())
 }
@@ -39,23 +39,58 @@ pub fn register_with<L: Loader>(
     let assets = Arc::new(assets.clone());
     let blade = blade.precompiler(precompiler::rewrite);
     let blade = conditions::register(blade)?;
+    let blade = templates(blade)?;
+    let blade = printing(blade, &assets)?;
+    let blade = tags(blade, &assets)?;
+    let blade = blade.helper_with_signature(
+        "directives::echo",
+        php_echo(),
+        Signature::new(vec![TypeDesc::Any], TypeDesc::Text),
+    );
     blade
-        // `@repeat($n)`: PHP's `for ($iteration = 0; $iteration < (int) $n; $iteration++)`.
+        .directive_fn_with_signature(
+            "instanceof",
+            |_, _, _| Err(instanceof_error()),
+            signature(&[TypeDesc::Any, TypeDesc::Any]),
+        )?
+        .directive_fn_with_signature("endinstanceof", |_, _, _| Err(instanceof_error()), signature(&[]))
+}
+
+/// `@repeat`, and the two-argument `@istrue($v, 'x')` and its siblings: a block around an echo.
+fn templates<L: Loader>(
+    blade: EnvironmentBuilder<L>,
+) -> Result<EnvironmentBuilder<L>> {
+    blade
+        // PHP's `for ($iteration = 0; $iteration < (int) $n; $iteration++)`.
         .directive("repeat", "@for (iteration in 0..php::intval({0}))")?
         .directive("endrepeat", "@endfor")?
-        // The two-argument `@istrue($v, 'x')` and its siblings: a block around an echo.
         .directive("directives::istrue", "@istrue({0}){{ directives::echo({1}) }}@endistrue")?
-        .directive("directives::isfalse", "@isfalse({0}){{ directives::echo({1}) }}@endisfalse")?
-        .directive("directives::isnull", "@isnull({0}){{ directives::echo({1}) }}@endisnull")?
+        .directive(
+            "directives::isfalse",
+            "@isfalse({0}){{ directives::echo({1}) }}@endisfalse",
+        )?
+        .directive(
+            "directives::isnull",
+            "@isnull({0}){{ directives::echo({1}) }}@endisnull",
+        )?
         .directive(
             "directives::isnotnull",
             "@isnotnull({0}){{ directives::echo({1}) }}@endisnotnull",
-        )?
+        )
+}
+
+/// The directives whose output ends in a PHP tag, so the newline after them is dropped.
+fn printing<L: Loader>(
+    blade: EnvironmentBuilder<L>,
+    assets: &Assets,
+) -> Result<EnvironmentBuilder<L>> {
+    let assets = Arc::new(assets.clone());
+    let blade = blade
         .directive_fn_with_signature(
             "mix",
             {
                 let assets = Arc::clone(&assets);
-                move |args, out: &mut DirectiveOutput<'_>, _| {
+                move |args, out, _| {
                     out.escaped(&assets.mix(php::string_arg("@mix", args.values(), 0)?)?)
                 }
             },
@@ -63,12 +98,9 @@ pub fn register_with<L: Loader>(
         )?
         .directive_fn_with_signature(
             "dataAttributes",
-            |args, out: &mut DirectiveOutput<'_>, _| {
+            |args, out, _| {
                 let [value] = args.values() else {
-                    return Err(fault(format!(
-                        "@dataAttributes expects one array, got {}",
-                        args.values().len()
-                    )));
+                    return Err(arity("@dataAttributes", "one array", args.values().len()));
                 };
                 out.raw(&data_attributes(value)?)
             },
@@ -76,12 +108,9 @@ pub fn register_with<L: Loader>(
         )?
         .directive_fn_with_signature(
             "count",
-            |args, out: &mut DirectiveOutput<'_>, _| {
+            |args, out, _| {
                 let [value] = args.values() else {
-                    return Err(fault(format!(
-                        "@count expects one list or map, got {}",
-                        args.values().len()
-                    )));
+                    return Err(arity("@count", "one list or map", args.values().len()));
                 };
                 out.raw(&count(value)?.to_string())
             },
@@ -89,82 +118,55 @@ pub fn register_with<L: Loader>(
         )?
         .directive_fn_with_signature(
             "nl2br",
-            |args, out: &mut DirectiveOutput<'_>, _| {
+            |args, out, _| {
                 let [value] = args.values() else {
-                    return Err(fault(format!(
-                        "@nl2br expects one value, got {}",
-                        args.values().len()
-                    )));
+                    return Err(arity("@nl2br", "one value", args.values().len()));
                 };
                 out.raw(&call("nl2br", Value::string(php::strval(value)?))?.display()?)
             },
             signature(&[TypeDesc::Any]),
-        )?
-        .directive_fn_with_signature(
-            "kebab",
-            |args, out: &mut DirectiveOutput<'_>, _| out.escaped(&case("kebab", args)?),
-            signature(&[TypeDesc::String]),
-        )?
-        .directive_fn_with_signature(
-            "snake",
-            |args, out: &mut DirectiveOutput<'_>, _| out.escaped(&case("snake", args)?),
-            signature(&[TypeDesc::String]),
-        )?
-        .directive_fn_with_signature(
-            "camel",
-            |args, out: &mut DirectiveOutput<'_>, _| out.escaped(&case("camel", args)?),
-            signature(&[TypeDesc::String]),
-        )?
-        .tag("style", &[optional_string()], style)?
-        .tag("endstyle", &[], |_| Ok(Value::html("</style>")))?
-        .tag("script", &[optional_string()], script)?
-        .tag("endscript", &[], |_| Ok(Value::html("</script>")))?
-        .tag("window", &[TypeDesc::String, TypeDesc::Any], window)?
-        .tag(
-            "inline",
-            &[TypeDesc::String],
-            {
-                let assets = Arc::clone(&assets);
-                move |args| {
-                    Ok(Value::html(assets.inline(php::string_arg("@inline", args, 0)?)?))
-                }
-            },
-        )?
-        .tag(
-            "directives::mixtag",
-            &[TypeDesc::String],
-            {
-                let assets = Arc::clone(&assets);
-                move |args| Ok(Value::html(assets.mix_tag(php::string_arg("mix_tag", args, 0)?)?))
-            },
         )?;
-    let blade = blade.helper_with_signature(
-        "directives::echo",
-        Arc::new(php_echo),
-        Signature::new(vec![TypeDesc::Any], TypeDesc::Text),
-    );
-    let blade = ICONS.into_iter().try_fold(blade, |blade, (name, prefix)| {
-        blade.tag(name, &[TypeDesc::String, optional_string()], icon(prefix))
-    })?;
-    Ok(blade)
+    ["kebab", "snake", "camel"].into_iter().try_fold(blade, |blade, name| {
+        blade.directive_fn_with_signature(
+            name,
+            move |args, out, _| out.escaped(&case(name, args)?),
+            signature(&[TypeDesc::String]),
+        )
+    })
 }
 
-/// PHP's `echo` of a value, as the two-argument `@istrue($v, $x)` prints its second argument:
-/// the value as a string, with explicitly trusted HTML kept as it is.
-fn php_echo(args: &[Value<'_>]) -> Result<Value<'_>> {
-    let [value] = args else {
-        return Err(fault(format!(
-            "directives::echo expects one value, got {}",
-            args.len()
-        )));
+/// The directives whose output ends in HTML, so the newline after them stays.
+fn tags<L: Loader>(
+    blade: EnvironmentBuilder<L>,
+    assets: &Assets,
+) -> Result<EnvironmentBuilder<L>> {
+    let assets = Arc::new(assets.clone());
+    let inline = {
+        let assets = Arc::clone(&assets);
+        html(move |args| assets.inline(php::string_arg("@inline", args, 0)?))
     };
-    if value.is_trusted_html() {
-        return Ok(value.clone());
-    }
-    Ok(Value::string(php::strval(value)?))
+    let mixtag = {
+        let assets = Arc::clone(&assets);
+        html(move |args| assets.mix_tag(php::string_arg("@mix", args, 0)?))
+    };
+    let blade = blade
+        .tag("style", &[optional_string()], html(style))?
+        .tag("endstyle", &[], html(|_| Ok("</style>".to_owned())))?
+        .tag("script", &[optional_string()], html(script))?
+        .tag("endscript", &[], html(|_| Ok("</script>".to_owned())))?
+        .tag("window", &[TypeDesc::String, TypeDesc::Any], html(window))?
+        .tag("inline", &[TypeDesc::String], inline)?
+        .tag("directives::mixtag", &[TypeDesc::String], mixtag)?;
+    ICONS.into_iter().try_fold(blade, |blade, (name, prefix)| {
+        blade.tag(
+            name,
+            &[TypeDesc::String, optional_string()],
+            html(move |args| icon(name, prefix, args)),
+        )
+    })
 }
 
-/// `@fa` and its siblings, with the class prefix of each icon font.
+/// `@fa` and its siblings, each with the class prefix of its icon font.
 const ICONS: [(&str, &str); 9] = [
     ("bi", "bi"),
     ("fa", "fa"),
@@ -186,65 +188,87 @@ fn optional_string() -> TypeDesc {
     TypeDesc::Option(Box::new(TypeDesc::String))
 }
 
+fn arity(name: &str, expected: &str, count: usize) -> oxblade::error::Error {
+    fault(format!("{name} expects {expected}, got {count}"))
+}
+
 trait Tags {
     /// Registers a helper-backed directive whose output is HTML, so the newline after it stays.
-    fn tag(
-        self,
-        name: &str,
-        parameters: &[TypeDesc],
-        helper: impl Fn(&[Value<'_>]) -> Result<Value<'_>> + Send + Sync + 'static,
-    ) -> Result<Self>
+    fn tag(self, name: &str, parameters: &[TypeDesc], helper: Helper) -> Result<Self>
     where
         Self: Sized;
 }
 
 impl<L: Loader> Tags for EnvironmentBuilder<L> {
-    fn tag(
-        mut self,
-        name: &str,
-        parameters: &[TypeDesc],
-        helper: impl Fn(&[Value<'_>]) -> Result<Value<'_>> + Send + Sync + 'static,
-    ) -> Result<Self> {
+    fn tag(mut self, name: &str, parameters: &[TypeDesc], helper: Helper) -> Result<Self> {
         self = self.helper_with_signature(
             name,
-            Arc::new(helper),
+            helper,
             Signature::new(parameters.to_vec(), TypeDesc::Html),
         );
         self.directive_helper(name, false)
     }
 }
 
-/// PHP's `@style`: a `<link>` for a path, a `<style>` opener without one.
-fn style(args: &[Value<'_>]) -> Result<Value<'_>> {
+/// Wraps a function that returns HTML as a helper whose result is trusted markup.
+fn html(
+    render: impl Fn(&[Value<'_>]) -> Result<String> + Send + Sync + 'static,
+) -> Helper {
+    let helper: Helper = Arc::new(move |args| Ok(Value::html(render(args)?)));
+    helper
+}
+
+/// The error of `@instanceof`, which checks a PHP class; Rust view data has none.
+fn instanceof_error() -> oxblade::error::Error {
+    fault(
+        "@instanceof has no equivalent here: Rust view data has no classes. Replace the check \
+         with a field of the view model.",
+    )
+}
+
+/// PHP's `echo` of a value, as the two-argument `@istrue($v, $x)` prints its second argument.
+/// It is the value as a PHP string, so `true` prints `1`, and trusted HTML stays as it is.
+fn php_echo() -> Helper {
+    let helper: Helper = Arc::new(move |args| {
+        let [value] = args else {
+            return Err(arity("directives::echo", "one value", args.len()));
+        };
+        if value.is_trusted_html() {
+            return Ok(value.clone());
+        }
+        Ok(Value::string(php::strval(value)?))
+    });
+    helper
+}
+
+/// PHP's `@style`: a `<style>` opener without an argument, a `<link>` for a path.
+fn style(args: &[Value<'_>]) -> Result<String> {
     match args {
-        [] => Ok(Value::html("<style>")),
-        [path] => Ok(Value::html(format!(
+        [] => Ok("<style>".to_owned()),
+        [path] => Ok(format!(
             "<link rel=\"stylesheet\" href=\"{}\">",
             e(&php::strval(path)?)
-        ))),
-        _ => Err(fault("@style expects no argument or a stylesheet path")),
+        )),
+        _ => Err(arity("@style", "no argument or a stylesheet path", args.len())),
     }
 }
 
-/// PHP's `@script`: a `<script src>` for a path, a `<script>` opener without one.
-fn script(args: &[Value<'_>]) -> Result<Value<'_>> {
+/// PHP's `@script`: a `<script>` opener without an argument, a `<script src>` for a path.
+fn script(args: &[Value<'_>]) -> Result<String> {
     match args {
-        [] => Ok(Value::html("<script>")),
-        [path] => Ok(Value::html(format!(
+        [] => Ok("<script>".to_owned()),
+        [path] => Ok(format!(
             "<script src=\"{}\"></script>",
             e(&php::strval(path)?)
-        ))),
-        _ => Err(fault("@script expects no argument or a script path")),
+        )),
+        _ => Err(arity("@script", "no argument or a script path", args.len())),
     }
 }
 
 /// PHP's `@window('name', value)`: `<script>\nwindow.NAME = …;\n</script>`.
-fn window(args: &[Value<'_>]) -> Result<Value<'_>> {
+fn window(args: &[Value<'_>]) -> Result<String> {
     let [name, value] = args else {
-        return Err(fault(format!(
-            "@window expects a name and a value, got {}",
-            args.len()
-        )));
+        return Err(arity("@window", "a name and a value", args.len()));
     };
     let name = php::strval(name)?;
     if !is_identifier(&name) {
@@ -255,38 +279,34 @@ fn window(args: &[Value<'_>]) -> Result<Value<'_>> {
     // PHP's `json_encode` flags plus `JSON_HEX_TAG`: a value can't close the `<script>` element.
     let encoded = json(value, Some(JsonFlags::HEX_TAG), None)
         .map_err(|error| fault(format!("@window cannot encode its value: {error}")))?;
-    Ok(Value::html(format!(
+    Ok(format!(
         "<script>\nwindow.{name} = {encoded};\n</script>"
-    )))
+    ))
 }
 
 fn is_identifier(name: &str) -> bool {
-    let Some(first) = name.bytes().next() else {
-        return false;
-    };
-    first.is_ascii_alphabetic() || first == b'_' || first == b'$'
+    let mut bytes = name.bytes();
+    bytes
+        .next()
+        .is_some_and(|first| first.is_ascii_alphabetic() || first == b'_' || first == b'$')
+        && bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'$')
 }
 
 /// PHP's `@fa('name', 'class')`: `<i class="fa fa-name class"></i>`. A missing class leaves the
 /// space before it, as in PHP.
-fn icon(prefix: &'static str) -> impl Fn(&[Value<'_>]) -> Result<Value<'_>> + Send + Sync {
-    move |args| {
-        if args.len() > 2 {
-            return Err(fault(format!(
-                "@{prefix} expects an icon name and an optional class, got {}",
-                args.len()
-            )));
-        }
-        let text = |index: usize| match args.get(index) {
-            Some(value) => php::strval(value),
-            None => Ok(String::new()),
-        };
-        Ok(Value::html(format!(
-            "<i class=\"{prefix} {prefix}-{} {}\"></i>",
-            e(&text(0)?),
-            e(&text(1)?)
-        )))
+fn icon(name: &str, prefix: &str, args: &[Value<'_>]) -> Result<String> {
+    if args.len() > 2 {
+        return Err(arity(name, "an icon name and an optional class", args.len()));
     }
+    let text = |index: usize| match args.get(index) {
+        Some(value) => php::strval(value),
+        None => Ok(String::new()),
+    };
+    Ok(format!(
+        "<i class=\"{prefix} {prefix}-{} {}\"></i>",
+        e(&text(0)?),
+        e(&text(1)?)
+    ))
 }
 
 /// The most `@dataAttributes` prints.
@@ -340,22 +360,24 @@ fn count(value: &Value<'_>) -> Result<i64> {
             Some(value) => return count(value),
             None => 0,
         },
-        _ => return Err(fault(format!("@count expects a list or a map, got {}", value.type_name()))),
+        _ => {
+            return Err(fault(format!(
+                "@count expects a list or a map, got {}",
+                value.type_name()
+            )));
+        }
     };
     i64::try_from(size).map_err(|_| fault("@count result is too large"))
 }
 
 /// PHP's `@kebab`, `@snake` and `@camel` with the value of their argument.
-fn case(name: &str, args: oxblade::extend::DirectiveArgs<'_, '_>) -> Result<String> {
-    call(
-        name,
-        Value::string(php::strval(php::string_arg("@kebab", args.values(), 0)?)?),
-    )?
-    .display()
+fn case(name: &str, args: DirectiveArgs<'_, '_>) -> Result<String> {
+    let value = php::strval(args.get(0).map_err(|_| arity(name, "one string", 0))?)?;
+    call(name, Value::string(value))?.display()
 }
 
 /// Calls a built-in template function.
-fn call(name: &str, value: Value<'_>) -> Result<Value<'_>> {
+fn call<'a>(name: &str, value: Value<'a>) -> Result<Value<'a>> {
     library::function(name, vec![Arg::Value(value)])
         .ok_or_else(|| fault(format!("{name} is unavailable")))?
 }

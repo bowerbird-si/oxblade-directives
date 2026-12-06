@@ -57,22 +57,34 @@ pub(crate) fn register<L: Loader>(blade: EnvironmentBuilder<L>) -> Result<Enviro
 
 /// PHP's `isset($v) && (bool) $v === true`.
 fn istrue(args: &[Value<'_>]) -> Result<bool> {
-    let value = single("istrue", args)?;
+    let [value] = args else {
+        return Err(arity("istrue", args.len()));
+    };
     Ok(!value.is_null() && php::boolval(value))
 }
 
 /// PHP's `isset($v) && (bool) $v === false`: set, and falsy.
 fn isfalse(args: &[Value<'_>]) -> Result<bool> {
-    let value = single("isfalse", args)?;
+    let [value] = args else {
+        return Err(arity("isfalse", args.len()));
+    };
     Ok(!value.is_null() && !php::boolval(value))
 }
 
+/// PHP's `is_null($v)`.
 fn isnull(args: &[Value<'_>]) -> Result<bool> {
-    Ok(single("isnull", args)?.is_null())
+    let [value] = args else {
+        return Err(arity("isnull", args.len()));
+    };
+    Ok(value.is_null())
 }
 
+/// PHP's `! is_null($v)`.
 fn isnotnull(args: &[Value<'_>]) -> Result<bool> {
-    Ok(!single("isnotnull", args)?.is_null())
+    let [value] = args else {
+        return Err(arity("isnotnull", args.len()));
+    };
+    Ok(!value.is_null())
 }
 
 /// PHP's `gettype($v) == $type`.
@@ -86,14 +98,8 @@ fn type_of(args: &[Value<'_>]) -> Result<bool> {
     Ok(php::string_loose_eq(php::gettype(value), expected))
 }
 
-fn single<'a>(name: &str, args: &'a [Value<'a>]) -> Result<&'a Value<'a>> {
-    let [value] = args else {
-        return Err(fault(format!(
-            "{name} expects one argument, got {}",
-            args.len()
-        )));
-    };
-    Ok(value)
+fn arity(name: &str, count: usize) -> oxblade::error::Error {
+    fault(format!("{name} expects one argument, got {count}"))
 }
 
 #[cfg(test)]
@@ -101,11 +107,12 @@ mod tests {
     use oxblade::{engine::Environment, loader::MemoryLoader};
     use serde_json::json;
 
+    /// Renders `template`; a `@` must follow a space or a bracket, as in Blade.
     fn render(template: &str, data: serde_json::Value) -> String {
         let mut loader = MemoryLoader::new();
         loader.insert("t", template);
         let env = crate::register(Environment::builder(loader)).unwrap().build();
-        env.render_json("t", &data).unwrap()
+        env.render_json("t", &data).unwrap().trim().to_owned()
     }
 
     #[test]
@@ -122,18 +129,18 @@ mod tests {
             (json!([]), "F"),
             (json!({"a": 1}), "T"),
             (json!({}), "F"),
+            (json!(""), "F"),
         ] {
-            let template = "@istrue(v)T@endistrue@isfalse(v)F@endisfalse";
+            let template = "@istrue(v)T @endistrue @isfalse(v)F @endisfalse";
             assert_eq!(render(template, json!({ "v": value })), expected);
         }
-        let template = "@istrue(v)T@endistrue@isfalse(v)F@endisfalse";
+        let template = "@istrue(v)T @endistrue @isfalse(v)F @endisfalse";
         assert_eq!(render(template, json!({ "v": null })), "");
-        assert_eq!(render(template, json!({ "v": "" })), "F");
     }
 
     #[test]
     fn isnull_and_isnotnull_only_look_at_null() {
-        let template = "@isnull(v)N@endisnull@isnotnull(v)S@endisnotnull";
+        let template = "@isnull(v)N @endisnull @isnotnull(v)S @endisnotnull";
         assert_eq!(render(template, json!({ "v": null })), "N");
         assert_eq!(render(template, json!({ "v": 0 })), "S");
     }
@@ -149,24 +156,31 @@ mod tests {
             (json!({"a": 1}), "array"),
             (json!(null), "NULL"),
         ] {
-            let template = "@typeof(x, t)y@endtypeof";
+            let template = "@typeof(x, t)y @endtypeof";
             let data = json!({ "x": value, "t": name });
             assert_eq!(render(template, data), "y");
             let data = json!({ "x": value, "t": "other" });
             assert_eq!(render(template, data), "");
         }
         // PHP's loose `==`: a truthy right-hand side matches any type name.
-        assert_eq!(render("@typeof(x, t)y@endtypeof", json!({ "x": 1, "t": true })), "y");
-        assert_eq!(render("@typeof(x, t)y@endtypeof", json!({ "x": 1, "t": 1 })), "");
+        assert_eq!(render("@typeof(x, t)y @endtypeof", json!({ "x": 1, "t": true })), "y");
+        assert_eq!(render("@typeof(x, t)y @endtypeof", json!({ "x": 1, "t": 1 })), "");
     }
 
     #[test]
     fn the_inline_form_echoes_only_when_the_condition_holds() {
         let template = "@istrue(v, text)@isfalse(v, text)@isnull(v, text)@isnotnull(v, text)";
-        assert_eq!(render(template, json!({ "v": 1, "text": "<b>" })), "&lt;b&gt;");
+        assert_eq!(render(template, json!({ "v": 1, "text": "<b>" })), "&lt;b&gt;&lt;b&gt;");
         assert_eq!(render(template, json!({ "v": null, "text": "x" })), "x");
         // The operand isn't evaluated on the false branch.
         assert_eq!(render("@istrue(false, missing)", json!({})), "");
+    }
+
+    #[test]
+    fn the_inline_echo_prints_php_strings() {
+        assert_eq!(render("@istrue(true, flag)", json!({ "flag": true })), "1");
+        assert_eq!(render("@istrue(true, flag)", json!({ "flag": false })), "");
+        assert_eq!(render("@istrue(true, price)", json!({ "price": 1.0 })), "1");
     }
 
     #[test]
@@ -180,8 +194,8 @@ mod tests {
     #[test]
     fn wrong_arity_and_missing_bindings_are_render_errors() {
         let mut loader = MemoryLoader::new();
-        loader.insert("arity", "@istrue()x@endistrue");
-        loader.insert("missing", "@istrue(undefined)x@endistrue");
+        loader.insert("arity", "@istrue()x @endistrue");
+        loader.insert("missing", "@istrue(undefined)x @endistrue");
         let env = crate::register(Environment::builder(loader)).unwrap().build();
         let error = env.render_json("arity", &json!({})).unwrap_err();
         assert!(error.message.contains("istrue expects one argument"), "{error}");

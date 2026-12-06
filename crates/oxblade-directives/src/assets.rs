@@ -1,8 +1,8 @@
 //! The files and URLs behind `@mix` and `@inline`.
 //!
 //! Both read from Laravel's public directory. `mix` follows Laravel 13.45's `Mix` class: a `hot`
-//! file points at the development server, `mix-manifest.json` maps each entry to its versioned path,
-//! and `app.mix_url` prefixes the result.
+//! file points at the development server, `mix-manifest.json` maps each entry to its versioned
+//! path, and `app.mix_url` prefixes the result.
 
 use std::{
     fs,
@@ -64,8 +64,17 @@ impl Assets {
         self
     }
 
-    /// The public directory, when one is set.
-    pub(crate) fn directory(&self) -> Result<&Path> {
+    /// Returns `self` with `mix_url` and `mix_hot_proxy_url` taken from `other`.
+    #[cfg(feature = "laravel")]
+    pub(crate) fn mix_settings_from(self, other: &Assets) -> Self {
+        Self {
+            mix_url: other.mix_url.clone(),
+            mix_hot_proxy_url: other.mix_hot_proxy_url.clone(),
+            ..self
+        }
+    }
+
+    fn directory(&self) -> Result<&Path> {
         self.public_dir
             .as_deref()
             .ok_or_else(|| fault("@mix and @inline need a public directory"))
@@ -81,15 +90,19 @@ impl Assets {
         let public = self.directory()?;
         let hot = public.join("hot");
         if hot.is_file() {
-            let url = fs::read_to_string(&hot)
-                .map_err(|_| fault("@mix cannot read the hot file"))?;
+            let url = fs::read_to_string(&hot).map_err(|_| fault("@mix cannot read the hot file"))?;
             return Ok(self.hot_url(&url, &path));
         }
         let manifest = public.join("mix-manifest.json");
-        let not_found = |what: &str| fault(format!("Mix manifest {what} at: {}", manifest.display()));
-        let text = fs::read_to_string(&manifest).map_err(|_| not_found("not found"))?;
+        let invalid = |what: &str| {
+            fault(format!(
+                "Mix manifest {what} at: {}",
+                manifest.display()
+            ))
+        };
+        let text = fs::read_to_string(&manifest).map_err(|_| invalid("not found"))?;
         let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
-        let manifest: Json = serde_json::from_str(text).map_err(|_| not_found("is not valid JSON"))?;
+        let manifest: Json = serde_json::from_str(text).map_err(|_| invalid("is not valid JSON"))?;
         match manifest.get(&path) {
             Some(Json::String(url)) => Ok(format!("{}{url}", self.mix_url)),
             Some(_) => Err(fault(format!("Mix file is not a string: {path}."))),
@@ -110,7 +123,8 @@ impl Assets {
         }
     }
 
-    /// The stylesheet or script tag of a Mix entry, as `@mix` prints it.
+    /// The stylesheet or script tag of a Mix entry, as `@mix` prints it for a path ending in
+    /// `.css` or `.js`.
     pub(crate) fn mix_tag(&self, path: &str) -> Result<String> {
         let url = oxblade::encode::e(&self.mix(path)?);
         Ok(if path.ends_with(".css") {
@@ -120,29 +134,28 @@ impl Assets {
         })
     }
 
-    /// Laravel's `@inline`: the text of a public `.html`, `.css` or `.js` file, wrapped for its type.
+    /// The text of a public `.html`, `.css` or `.js` file, wrapped for its type.
     pub(crate) fn inline(&self, path: &str) -> Result<String> {
         let public = self.directory()?;
+        let reject = |what: &str| fault(format!("@inline {what}: {path}"));
         let root = fs::canonicalize(public)
             .map_err(|_| fault(format!("@inline cannot read the public directory {}", public.display())))?;
         let file = fs::canonicalize(public.join(path.trim_start_matches('/')))
-            .map_err(|_| fault(format!("@inline cannot read {path}")))?;
+            .map_err(|_| reject("cannot read the file"))?;
         if !file.starts_with(&root) {
-            return Err(fault("@inline reads files inside the public directory only"));
+            return Err(reject("reads files inside the public directory only"));
         }
-        let missing = |what: &str| fault(format!("@inline {what} {path}"));
-        let size = fs::metadata(&file).map_err(|_| missing("cannot read"))?.len();
-        if size > MAX_INLINE_BYTES {
-            return Err(missing("file is too large:"));
+        if fs::metadata(&file).map_err(|_| reject("cannot read the file"))?.len() > MAX_INLINE_BYTES {
+            return Err(reject("file is too large"));
         }
-        let bytes = fs::read(&file).map_err(|_| missing("cannot read"))?;
-        let content = String::from_utf8(bytes).map_err(|_| missing("reads UTF-8 text only,"))?;
+        let bytes = fs::read(&file).map_err(|_| reject("cannot read the file"))?;
+        let content = String::from_utf8(bytes).map_err(|_| reject("reads UTF-8 text only"))?;
         let comment = format!("/* {path} */\n");
-        Ok(match file.extension().and_then(|ext| ext.to_str()) {
+        Ok(match file.extension().and_then(|extension| extension.to_str()) {
             Some("js") => format!("<script>\n{comment}{content}</script>"),
             Some("css") => format!("<style>\n{comment}{content}</style>"),
             Some("html") => format!("{comment}{content}"),
-            _ => return Err(fault(format!("@inline supports .html, .css and .js files, not {path}"))),
+            _ => return Err(reject("supports .html, .css and .js files only")),
         })
     }
 }
@@ -178,17 +191,19 @@ mod tests {
         let (_dir, assets) = public(&[("mix-manifest.json", MANIFEST)]);
         assert_eq!(assets.mix("/js/app.js").unwrap(), "/js/app.js?id=abc123");
         assert_eq!(assets.mix("css/app.css").unwrap(), "/css/app.css?id=def456");
-        let (_dir, assets) = public(&[("mix-manifest.json", MANIFEST)])
-            .1
-            .mix_url("https://cdn.example.com");
-        assert_eq!(assets.mix("/js/app.js").unwrap(), "https://cdn.example.com/js/app.js?id=abc123");
+        let (_dir, assets) = public(&[("mix-manifest.json", MANIFEST)]);
+        let assets = assets.mix_url("https://cdn.example.com");
+        assert_eq!(
+            assets.mix("/js/app.js").unwrap(),
+            "https://cdn.example.com/js/app.js?id=abc123"
+        );
     }
 
     #[test]
-    fn mix_without_debug_returns_a_missing_entry_and_with_debug_it_fails() {
+    fn mix_returns_a_missing_entry_unless_debug_makes_it_fail() {
         let (_dir, assets) = public(&[("mix-manifest.json", MANIFEST)]);
         assert_eq!(assets.mix("/js/nope.js").unwrap(), "/js/nope.js");
-        let error = assets.clone().debug(true).mix("/js/nope.js").unwrap_err();
+        let error = assets.debug(true).mix("/js/nope.js").unwrap_err();
         assert_eq!(error.message, "Unable to locate Mix file: /js/nope.js.");
     }
 
@@ -197,6 +212,9 @@ mod tests {
         let (_dir, assets) = public(&[]);
         let error = assets.mix("/js/app.js").unwrap_err();
         assert!(error.message.starts_with("Mix manifest not found at:"), "{error}");
+        let (_dir, assets) = public(&[("mix-manifest.json", "{")]);
+        let error = assets.mix("/js/app.js").unwrap_err();
+        assert!(error.message.starts_with("Mix manifest is not valid JSON at:"), "{error}");
         let error = Assets::new().mix("/js/app.js").unwrap_err();
         assert_eq!(error.message, "@mix and @inline need a public directory");
     }
@@ -207,9 +225,8 @@ mod tests {
         assert_eq!(assets.mix("/js/app.js").unwrap(), "//localhost:8080/js/app.js");
         let (_dir, assets) = public(&[("hot", "other")]);
         assert_eq!(assets.mix("/js/app.js").unwrap(), "//localhost:8080/js/app.js");
-        let (_dir, assets) = public(&[("hot", "http://localhost:8080\n")])
-            .1
-            .mix_hot_proxy_url("https://proxy.test");
+        let (_dir, assets) = public(&[("hot", "http://localhost:8080\n")]);
+        let assets = assets.mix_hot_proxy_url("https://proxy.test");
         assert_eq!(assets.mix("/js/app.js").unwrap(), "https://proxy.test/js/app.js");
     }
 
@@ -241,29 +258,36 @@ mod tests {
             assets.inline("/css/app.css").unwrap(),
             "<style>\n/* /css/app.css */\nbody{}\n</style>"
         );
-        assert_eq!(assets.inline("/views/head.html").unwrap(), "/* /views/head.html */\n<meta>\n");
+        assert_eq!(
+            assets.inline("/views/head.html").unwrap(),
+            "/* /views/head.html */\n<meta>\n"
+        );
     }
 
     #[test]
     fn inline_refuses_what_it_should_not_print() {
-        let (dir, assets) = public(&[
-            ("js/app.js", "x"),
-            ("readme.txt", "x"),
-            ("../secret.txt", "x"),
-        ]);
+        let (dir, assets) = public(&[("js/app.js", "x"), ("readme.txt", "x")]);
+        assert_eq!(
+            assets.inline("/nope.js").unwrap_err().message,
+            "@inline cannot read the file: /nope.js"
+        );
+        assert_eq!(
+            assets.inline("/readme.txt").unwrap_err().message,
+            "@inline supports .html, .css and .js files only: /readme.txt"
+        );
+        assert_eq!(
+            assets.inline("../secret.txt").unwrap_err().message,
+            "@inline cannot read the file: ../secret.txt"
+        );
         let outside = tempfile::tempdir().unwrap();
-        std::fs::write(outside.path().join("secret.txt"), "x").unwrap();
-        let error = assets.inline("/nope.js").unwrap_err();
-        assert!(error.message.starts_with("@inline cannot read"), "{error}");
-        let error = assets.inline("/readme.txt").unwrap_err();
-        assert!(error.message.starts_with("@inline supports"), "{error}");
-        let error = assets.inline("../secret.txt").unwrap_err();
-        assert!(error.message.starts_with("@inline cannot read"), "{error}");
+        std::fs::write(outside.path().join("secret.js"), "x").unwrap();
         #[cfg(unix)]
         {
-            std::os::unix::fs::symlink(outside.path().join("secret.txt"), dir.path().join("link.js")).unwrap();
-            let error = assets.inline("/link.js").unwrap_err();
-            assert_eq!(error.message, "@inline reads files inside the public directory only");
+            std::os::unix::fs::symlink(outside.path().join("secret.js"), dir.path().join("link.js")).unwrap();
+            assert_eq!(
+                assets.inline("/link.js").unwrap_err().message,
+                "@inline reads files inside the public directory only: /link.js"
+            );
         }
         let error = Assets::new().inline("/js/app.js").unwrap_err();
         assert_eq!(error.message, "@mix and @inline need a public directory");

@@ -77,13 +77,11 @@ impl ServiceProvider for BladeDirectivesServiceProvider {
 /// The asset settings of an application: its public directory and debug flag, plus `mix_url` and
 /// `mix_hot_proxy_url` from an [`Assets`] value the application stored in the configuration.
 fn assets_from(config: &Config) -> Assets {
-    let mut assets = Assets::new()
+    let assets = Assets::new()
         .public_dir(config.app.public_path(""))
         .debug(config.app.debug);
-    if let Some(custom) = config.get::<Assets>() {
-        assets = assets
-            .mix_url(custom.mix_url.clone())
-            .mix_hot_proxy_url(custom.mix_hot_proxy_url.clone());
+    match config.get::<Assets>() {
+        Some(custom) => assets.mix_settings_from(custom),
+        None => assets,
     }
-    assets
 }

@@ -80,9 +80,9 @@ pub(crate) fn string_loose_eq(left: &str, right: &Value<'_>) -> bool {
 /// PHP's string conversion of a scalar, as `(string)` and `strval()` perform it.
 pub(crate) fn strval(value: &Value<'_>) -> Result<String> {
     match value {
-        Value::Null => Ok(String::new()),
-        Value::Bool(true) => Ok("1".to_owned()),
-        Value::Bool(false) => Ok(String::new()),
+        Value::Null | Value::Json(serde_json::Value::Null) => Ok(String::new()),
+        Value::Bool(true) | Value::Json(serde_json::Value::Bool(true)) => Ok("1".to_owned()),
+        Value::Bool(false) | Value::Json(serde_json::Value::Bool(false)) => Ok(String::new()),
         Value::Int(value) => Ok(value.to_string()),
         Value::Str(text) | Value::Html(text) => Ok(text.to_string()),
         Value::Json(serde_json::Value::String(text)) => Ok(text.clone()),
@@ -91,7 +91,8 @@ pub(crate) fn strval(value: &Value<'_>) -> Result<String> {
             "php::strval",
             vec![Arg::Value(value.clone())],
         )
-        .ok_or_else(|| fault("php::strval is unavailable"))?,
+        .ok_or_else(|| fault("php::strval is unavailable"))?
+        .and_then(|value| value.display()),
         Value::Object(object) => match object.underlying() {
             Some(value) => strval(value),
             None => object.display(),
@@ -104,7 +105,7 @@ pub(crate) fn strval(value: &Value<'_>) -> Result<String> {
 }
 
 /// Reads the argument at `index` as a string, failing like PHP's "expects a string" errors.
-pub(crate) fn string_arg<'a>(name: &str, args: &'a [Value<'a>], index: usize) -> Result<&'a str> {
+pub(crate) fn string_arg<'r, 'a>(name: &str, args: &'r [Value<'a>], index: usize) -> Result<&'r str> {
     args.get(index)
         .and_then(|value| match value {
             Value::Str(text) | Value::Html(text) => Some(text.as_ref()),
