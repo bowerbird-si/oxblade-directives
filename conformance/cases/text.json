@@ -1,0 +1,41 @@
+{
+  "cases": [
+    { "id": "data-attributes", "php": "A\n@dataAttributes(['testing' => 123])\nB", "rust": "A\n@dataAttributes({testing: 123})\nB", "data": {} },
+    { "id": "data-attributes-list", "php": "A\n@dataAttributes([1, 2])\nB", "rust": "A\n@dataAttributes([1, 2])\nB", "data": {} },
+    { "id": "data-attributes-booleans", "php": "A\n@dataAttributes(['a' => true, 'b' => false, 'c' => null])\nB", "rust": "A\n@dataAttributes({a: true, b: false, c: null})\nB", "data": {} },
+    { "id": "data-attributes-empty", "php": "A\n@dataAttributes([])\nB", "rust": "A\n@dataAttributes([])\nB", "data": {} },
+    { "id": "data-attributes-several", "php": "A\n@dataAttributes(['testing' => 123, 'b' => 'x'])\nB", "rust": "A\n@dataAttributes({testing: 123, b: 'x'})\nB", "data": {} },
+    { "id": "data-attributes-unescaped", "php": "A\n@dataAttributes(['b' => 'x<y'])\nB", "rust": "A\n@dataAttributes({b: 'x<y'})\nB", "data": {}, "rust_out": "A\ndata-b=\"x&lt;y\"B", "difference": "escaping" },
+    { "id": "data-attributes-dynamic", "php": "A\n@dataAttributes($attributes)\nB", "rust": "A\n@dataAttributes(attributes)\nB", "data": { "attributes": { "id": 7 } }, "rust_out": "A\ndata-id=\"7\"B", "difference": "evaluated-arguments" },
+
+    { "id": "count-list", "php": "A\n@count([1,2,3])\nB", "rust": "A\n@count([1,2,3])\nB", "data": {} },
+    { "id": "count-empty-list", "php": "A\n@count([])\nB", "rust": "A\n@count([])\nB", "data": {} },
+    { "id": "count-map", "php": "A\n@count({\"a\": 1})\nB", "rust": "A\n@count({a: 1})\nB", "data": {}, "rust_out": "A\n1B", "difference": "count-maps" },
+    { "id": "count-dynamic", "php": "A\n@count($items)\nB", "rust": "A\n@count(items)\nB", "data": { "items": [1, 2] }, "rust_out": "A\n2B", "difference": "evaluated-arguments" },
+
+    { "id": "nl2br", "php": "A\n@nl2br(\"foo\\n bar\\r\\n baz\\n\")\nB", "rust": "A\n@nl2br(\"foo\\n bar\\r\\n baz\\n\")\nB", "data": {} },
+    { "id": "nl2br-html", "php": "A\n@nl2br('<b>x</b>')\nB", "rust": "A\n@nl2br('<b>x</b>')\nB", "data": {}, "rust_out": "A\n&lt;b&gt;x&lt;/b&gt;B", "difference": "escaping" },
+    { "id": "nl2br-dynamic", "php": "A\n@nl2br($s)\nB", "rust": "A\n@nl2br(s)\nB", "data": { "s": "a\nb" }, "rust_out": "A\na<br />\nbB", "difference": "evaluated-arguments" },
+
+    { "id": "snake", "php": "A\n@snake('fooBar')\nB", "rust": "A\n@snake('fooBar')\nB", "data": {} },
+    { "id": "kebab", "php": "A\n@kebab('foo bar')\nB", "rust": "A\n@kebab('foo bar')\nB", "data": {} },
+    { "id": "camel", "php": "A\n@camel('foo bar')\nB", "rust": "A\n@camel('foo bar')\nB", "data": {} },
+    { "id": "snake-dynamic", "php": "A\n@snake($s)\nB", "rust": "A\n@snake(s)\nB", "data": { "s": "fooBar" }, "rust_out": "A\nfoo_barB", "difference": "evaluated-arguments" },
+    { "id": "kebab-dynamic", "php": "A\n@kebab($s)\nB", "rust": "A\n@kebab(s)\nB", "data": { "s": "foo bar" }, "rust_out": "A\nfoo-barB", "difference": "evaluated-arguments" },
+
+    { "id": "fa", "php": "A @fa('address-book', 'extra')\nB", "rust": "A @fa('address-book', 'extra')\nB", "data": {} },
+    { "id": "fa-one-argument", "php": "A @fa('address-book')\nB", "rust": "A @fa('address-book')\nB", "data": {} },
+    { "id": "fa-no-arguments", "php": "A @fa()\nB", "rust": "A @fa()\nB", "data": {} },
+    { "id": "fad", "php": "A @fad('address-book', 'x')\nB", "rust": "A @fad('address-book', 'x')\nB", "data": {} },
+    { "id": "fas", "php": "A @fas('address-book', 'x')\nB", "rust": "A @fas('address-book', 'x')\nB", "data": {} },
+    { "id": "far", "php": "A @far('address-book', 'x')\nB", "rust": "A @far('address-book', 'x')\nB", "data": {} },
+    { "id": "fal", "php": "A @fal('address-book', 'x')\nB", "rust": "A @fal('address-book', 'x')\nB", "data": {} },
+    { "id": "fab", "php": "A @fab('address-book', 'x')\nB", "rust": "A @fab('address-book', 'x')\nB", "data": {} },
+    { "id": "mdi", "php": "A @mdi('account', 'x')\nB", "rust": "A @mdi('account', 'x')\nB", "data": {} },
+    { "id": "glyph", "php": "A @glyph('glass', 'x')\nB", "rust": "A @glyph('glass', 'x')\nB", "data": {} },
+    { "id": "bi", "php": "A @bi('at', 'x')\nB", "rust": "A @bi('at', 'x')\nB", "data": {} },
+    { "id": "fa-dynamic", "php": "A @fa($icon, 'x')\nB", "rust": "A @fa(icon, 'x')\nB", "data": { "icon": "user" }, "rust_out": "A <i class=\"fa fa-user x\"></i>\nB", "difference": "evaluated-arguments" },
+    { "id": "fa-quote-in-name", "php": "A @fa(\"o'clock\", 'x')\nB", "rust": "A @fa(\"o'clock\", 'x')\nB", "data": {}, "rust_out": "A <i class=\"fa fa-o&#039;clock x\"></i>\nB", "difference": "icon-quotes" },
+    { "id": "fa-markup-in-class", "php": "A @fa('user', '<b>')\nB", "rust": "A @fa('user', '<b>')\nB", "data": {}, "rust_out": "A <i class=\"fa fa-user &lt;b&gt;\"></i>\nB", "difference": "escaping" }
+  ]
+}

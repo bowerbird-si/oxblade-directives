@@ -1,0 +1,7 @@
+{
+  "cases": [
+    { "id": "dump", "debug": true, "php": "A\n@dump($x)\nB", "rust": null, "difference": "debug-directives", "data": { "x": { "k": "v", "n": 1 } } },
+    { "id": "dump-two-values", "debug": true, "php": "A @dump($x, $y) B", "rust": null, "difference": "debug-directives", "data": { "x": 1, "y": "s" } },
+    { "id": "dd", "debug": true, "php": "A\n@dd($x)\nB", "rust": null, "difference": "debug-directives", "data": { "x": { "k": "v" } } }
+  ]
+}

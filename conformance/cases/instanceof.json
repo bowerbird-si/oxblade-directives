@@ -1,0 +1,8 @@
+{
+  "cases": [
+    { "id": "instanceof-matching-class", "php": "A\n@instanceof($x, stdClass)\n y\n@endinstanceof\nB", "rust": "A\n@instanceof(x, 'stdClass')\n y\n@endinstanceof\nB", "data": { "x": { "$class": "stdClass" } }, "rust_error": "has no equivalent", "difference": "instanceof" },
+    { "id": "instanceof-other-class", "php": "A\n@instanceof($x, DateTime)\n y\n@endinstanceof\nB", "rust": "A\n@instanceof(x, 'DateTime')\n y\n@endinstanceof\nB", "data": { "x": { "$class": "stdClass" } }, "rust_error": "has no equivalent", "difference": "instanceof" },
+    { "id": "instanceof-quoted-class", "php": "A\n@instanceof($x, 'stdClass')\n y\n@endinstanceof\nB", "rust": "A\n@instanceof(x, 'stdClass')\n y\n@endinstanceof\nB", "data": { "x": { "$class": "stdClass" } }, "rust_error": "has no equivalent", "difference": "instanceof" },
+    { "id": "instanceof-undefined-variable", "php": "A\n@instanceof($x, stdClass)\n y\n@endinstanceof\nB", "rust": "A\n@instanceof(x, 'stdClass')\n y\n@endinstanceof\nB", "data": {}, "rust_error": "has no equivalent", "difference": "instanceof" }
+  ]
+}

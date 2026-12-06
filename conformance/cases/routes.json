@@ -1,0 +1,23 @@
+{
+  "cases": [
+    { "id": "routeis-match", "php": "A\n@routeis('webshop.checkout')\n y\n@endrouteis\nB", "rust": "A\n@routeis('webshop.checkout')\n y\n@endrouteis\nB", "data": {}, "route": "/checkout" },
+    { "id": "routeis-star", "php": "A\n@routeis('webshop.*')\n y\n@endrouteis\nB", "rust": "A\n@routeis('webshop.*')\n y\n@endrouteis\nB", "data": {}, "route": "/checkout" },
+    { "id": "routeis-no-match", "php": "A\n@routeis('other')\n y\n@endrouteis\nB", "rust": "A\n@routeis('other')\n y\n@endrouteis\nB", "data": {}, "route": "/checkout" },
+    { "id": "routeis-else", "php": "A\n@routeis('other')\n n\n@else\n y\n@endrouteis\nB", "rust": "A\n@routeis('other')\n n\n@else\n y\n@endrouteis\nB", "data": {}, "route": "/checkout" },
+    { "id": "routeis-dynamic", "php": "A\n@routeis($p)\n y\n@endrouteis\nB", "rust": "A\n@routeis(p)\n y\n@endrouteis\nB", "data": { "p": "webshop.check*" }, "route": "/checkout" },
+    { "id": "routeis-question-mark", "php": "A\n@routeis('webshop.checkou?')\n y\n@endrouteis\nB", "rust": "A\n@routeis('webshop.checkou?')\n y\n@endrouteis\nB", "data": {}, "route": "/checkout", "rust_out": "A\nB", "difference": "route-patterns" },
+    { "id": "routeis-bracket", "php": "A\n@routeis('webshop.[cx]heckout')\n y\n@endrouteis\nB", "rust": "A\n@routeis('webshop.[cx]heckout')\n y\n@endrouteis\nB", "data": {}, "route": "/checkout", "rust_out": "A\nB", "difference": "route-patterns" },
+    { "id": "routeis-unnamed-route", "php": "A\n@routeis('*')\n y\n@endrouteis\nB", "rust": "A\n@routeis('*')\n y\n@endrouteis\nB", "data": {}, "route": "/plain", "route_name": null, "rust_out": "A\nB", "difference": "route-patterns" },
+    { "id": "routeis-unnamed-route-no-match", "php": "A\n@routeis('x*')\n y\n@endrouteis\nB", "rust": "A\n@routeis('x*')\n y\n@endrouteis\nB", "data": {}, "route": "/plain", "route_name": null },
+    { "id": "routeisnot-match", "php": "A\n@routeisnot('other')\n y\n@endrouteisnot\nB", "rust": "A\n@routeisnot('other')\n y\n@endrouteisnot\nB", "data": {}, "route": "/checkout" },
+    { "id": "routeisnot-no-match", "php": "A\n@routeisnot('webshop.*')\n y\n@endrouteisnot\nB", "rust": "A\n@routeisnot('webshop.*')\n y\n@endrouteisnot\nB", "data": {}, "route": "/checkout" },
+    { "id": "routeisnot-else", "php": "A\n@routeisnot('webshop.*')\n n\n@else\n y\n@endrouteisnot\nB", "rust": "A\n@routeisnot('webshop.*')\n n\n@else\n y\n@endrouteisnot\nB", "data": {}, "route": "/checkout" },
+
+    { "id": "haserror-field", "php": "A\n@haserror('email')\n err\n@endhaserror\nB", "rust": "A\n@haserror('email')\n err\n@endhaserror\nB", "data": {}, "errors": { "email": ["Bad"] }, "route": "/checkout" },
+    { "id": "haserror-other-field", "php": "A\n@haserror('email')\n err\n@endhaserror\nB", "rust": "A\n@haserror('email')\n err\n@endhaserror\nB", "data": {}, "errors": { "name": ["Bad"] }, "route": "/checkout" },
+    { "id": "haserror-no-errors", "php": "A\n@haserror('email')\n err\n@endhaserror\nB", "rust": "A\n@haserror('email')\n err\n@endhaserror\nB", "data": {}, "route": "/checkout" },
+    { "id": "haserror-dynamic", "php": "A\n@haserror($f)\n err\n@endhaserror\nB", "rust": "A\n@haserror(f)\n err\n@endhaserror\nB", "data": { "f": "email" }, "errors": { "email": ["Bad"] }, "route": "/checkout" },
+    { "id": "haserror-else", "php": "A\n@haserror('email')\n err\n@else\n ok\n@endhaserror\nB", "rust": "A\n@haserror('email')\n err\n@else\n ok\n@endhaserror\nB", "data": {}, "errors": { "name": ["Bad"] }, "route": "/checkout" },
+    { "id": "haserror-leaves-message-alone", "php": "A\n@haserror('email')[{{ $message }}]\n@endhaserror\nB", "rust": "A\n@haserror('email')[{{ message }}]\n@endhaserror\nB", "data": { "message": "flash" }, "errors": { "email": ["Bad"] }, "route": "/checkout" }
+  ]
+}
