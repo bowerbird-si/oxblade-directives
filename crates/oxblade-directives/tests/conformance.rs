@@ -1,11 +1,12 @@
-#![cfg(feature = "laravel")]
 #![allow(missing_docs, clippy::unwrap_used, clippy::expect_used)] // Test, bench and example code may unwrap.
-//! Compares the directives' output with the fixtures PHP generated (`conformance/fixtures`).
-//!
-//! A case's `rust` template is rendered here and compared with what PHP rendered for its `php`
-//! template. Where the port differs on purpose, the case says so: `rust_out` is the port's output,
-//! `rust_error` a part of its error, a missing `rust` means PHP has no counterpart. Each of those
-//! names a difference from the README's "Differences from PHP" section.
+#![cfg(feature = "laravel")]
+
+// Compares the directives' output with the fixtures PHP generated (`conformance/fixtures`).
+//
+// A case's `rust` template is rendered here and compared with what PHP rendered for its `php`
+// template. Where the port differs on purpose, the case says so: `rust_out` is the port's output,
+// `rust_error` a part of its error, a missing `rust` means PHP has no counterpart. Each of those
+// names a difference from the README's "Differences from PHP" section.
 
 use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
 

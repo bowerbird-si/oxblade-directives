@@ -1,6 +1,7 @@
-#![cfg(feature = "laravel")]
 #![allow(missing_docs, clippy::unwrap_used, clippy::expect_used)] // Test, bench and example code may unwrap.
-//! The recipes of `docs/cookbook.md`, rendered here so the page's templates and output stay true.
+#![cfg(feature = "laravel")]
+
+// The recipes of `docs/cookbook.md`, rendered here so the page's templates and output stay true.
 
 use std::path::PathBuf;
 

@@ -13,7 +13,7 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
   inline echo, `@typeof`, `@routeis`, `@routeisnot`, `@haserror`, `@mix`, `@style`, `@script`,
   `@window`, `@inline`, `@pushonce`, `@repeat`, `@fa`, `@fad`, `@fas`, `@far`, `@fal`, `@fab`, `@mdi`,
   `@glyph`, `@bi`, `@dataAttributes`, `@count`, `@nl2br`, `@snake`, `@kebab` and `@camel`.
-- `register` and `register_with` put the directives on any oxblade environment (feature `blade`).
+- `register` and `register_with` put the directives on any oxblade environment.
 - `BladeDirectivesServiceProvider` registers them in a Laravel for Rust application and reads the
   public directory and `app.debug` from it (feature `laravel`).
 - `Assets` holds the public directory and Laravel's `app.mix_url` and `app.mix_hot_proxy_url`.

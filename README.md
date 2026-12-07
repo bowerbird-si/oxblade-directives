@@ -155,10 +155,10 @@ counts what `json_decode()` returns, so an object or a variable fails.
 
 ## Installation and configuration
 
-One crate with two features:
+One crate with one optional feature:
 
-- `blade` (default) registers the directives on any oxblade `EnvironmentBuilder` with
-  `oxblade_directives::register(builder)?`.
+- Without features, `oxblade_directives::register(builder)?` puts the directives on any oxblade
+  `EnvironmentBuilder`.
 - `laravel` adds `BladeDirectivesServiceProvider` for a Laravel for Rust application.
 
 `@mix` and `@inline` need the public directory: the provider takes it from the application, and

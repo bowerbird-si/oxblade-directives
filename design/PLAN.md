@@ -37,9 +37,9 @@ removes every quote character. Most run at compile time on the literal source te
 
 ## 2. Design
 
-One crate, `oxblade-directives`, with the features `blade` (default: the registrations for any
-oxblade `EnvironmentBuilder`) and `laravel` (the service provider, which reads the public directory
-and `app.debug` from the application).
+One crate, `oxblade-directives`, on `oxblade` and `serde_json`: the registrations for any oxblade
+`EnvironmentBuilder` are always there. The optional feature `laravel` adds the service provider,
+which reads the public directory and `app.debug` from the application.
 
 ```rust
 pub fn register<L: Loader>(blade: EnvironmentBuilder<L>) -> Result<EnvironmentBuilder<L>>;

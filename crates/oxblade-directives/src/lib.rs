@@ -5,14 +5,16 @@
 //!
 //! The directives are the PHP package's, with Rust expressions in place of PHP's: `@istrue(flag)`,
 //! `@routeis('admin.*')`, `@mix('/js/app.js')`, `@pushonce('js:chart')`, `@fa('user', 'large')`
-//! and the rest. Register them on an oxblade environment, or add
+//! and the rest. Register them on an oxblade environment with [`register`], or add
 //! [`BladeDirectivesServiceProvider`] to a Laravel for Rust application with the `laravel` feature.
 //!
+//! ```
+//! # use oxblade::{engine::Environment, loader::MemoryLoader};
 //! # fn main() -> oxblade::error::Result<()> {
 //! let blade = oxblade_directives::register(Environment::builder(MemoryLoader::new()))?.build();
 //! assert_eq!(
-//!     blade.render_str("@istrue(true)on@endistrue @fa('user')", Default::default())?,
-//!     "on<i class=\"fa fa-user \"></i>"
+//!     blade.render_str("@istrue(true)on @endistrue\n@fa('user')", Default::default())?,
+//!     "on <i class=\"fa fa-user \"></i>"
 //! );
 //! # Ok(())
 //! # }
@@ -20,21 +22,15 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
-#[cfg(feature = "blade")]
+mod assets;
 mod blade;
-#[cfg(feature = "blade")]
 mod conditions;
 #[cfg(feature = "laravel")]
 mod laravel;
-#[cfg(feature = "blade")]
 mod php;
-#[cfg(feature = "blade")]
 mod precompiler;
 
-mod assets;
-
 pub use assets::Assets;
-#[cfg(feature = "blade")]
 pub use blade::{register, register_with};
 #[cfg(feature = "laravel")]
 pub use laravel::BladeDirectivesServiceProvider;
@@ -48,7 +44,7 @@ pub fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
-#[cfg(all(test, feature = "blade"))]
+#[cfg(test)]
 mod tests {
     #[test]
     fn version_is_set() {
