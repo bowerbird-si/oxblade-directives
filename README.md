@@ -1,7 +1,7 @@
 # oxblade-directives
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/oxblade-directives/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/oxblade-directives/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](docs/index.md) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20170%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE) [![unsafe forbidden](https://img.shields.io/badge/unsafe-forbidden-brightgreen?style=flat&logo=rust)](https://github.com/rust-secure-code/safety-dance/)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/oxblade-directives/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/oxblade-directives/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](docs/index.md) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20170%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE) [![unsafe forbidden](https://img.shields.io/badge/unsafe-forbidden-brightgreen?style=flat&logo=rust)](crates/oxblade-directives/src/lib.rs)
 <!-- /kit:badges -->
 
 Rust port of [`appstract/laravel-blade-directives`](https://github.com/appstract/laravel-blade-directives): handy extra Blade directives for oxblade and Laravel for Rust. Community package, not affiliated with Laravel.
@@ -172,9 +172,9 @@ through the Laravel adapter, so they need a Laravel for Rust application. See th
 ## Compatibility
 
 <!-- kit:compatibility -->
-| Crate | Framework | MSRV |
-| --- | --- | --- |
-| `oxblade-directives` | `laravel-rust` 0.2 | 1.99 |
+| Crate | Framework | Lowest supported | Latest tested | MSRV |
+| --- | --- | --- | --- | --- |
+| `oxblade-directives` | `laravel-rust` 0.2 | 0.2.0 | 0.2.0 | 1.99 |
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->

@@ -2,7 +2,7 @@
 
 Handy extra Blade directives for oxblade and Laravel for Rust.
 
-This package follows the bowerbird-si [package standards](https://github.com/bowerbird-si/package-kit/blob/d753fa5ea89c1a4a6c37b797eb5e91ba0b92e33f/STANDARDS.md)
+This package follows the bowerbird-si [package standards](https://github.com/bowerbird-si/package-kit/blob/046431d9881ecb6df5c1f49927120ac78da2af93/STANDARDS.md)
 at the kit commit pinned in `kit.toml`. The skills in `.agents/skills/` teach the workflows; read the
 matching one before you start:
 

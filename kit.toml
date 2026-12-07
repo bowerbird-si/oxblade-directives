@@ -2,8 +2,8 @@
 # `kit upgrade` updates [kit]; the rest is yours. Reference: the kit's README.
 
 [kit]
-version = "0.3.4"
-commit = "d753fa5ea89c1a4a6c37b797eb5e91ba0b92e33f"
+version = "0.3.6"
+commit = "046431d9881ecb6df5c1f49927120ac78da2af93"
 
 [package]
 name = "oxblade-directives"
