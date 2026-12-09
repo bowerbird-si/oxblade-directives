@@ -169,8 +169,10 @@ fn pushonce(expression: &str) -> Option<String> {
         stack.replace('-', "_"),
         group.replace('-', "_")
     );
-    let plain = |part: &str| !part.bytes().any(|byte| b"'\"\\".contains(&byte));
-    (plain(stack) && plain(&key)).then(|| format!("@pushonce('{stack}', '{key}')"))
+    // A part with a quote, a backslash or a NUL byte, as a masked region's marker has, can't go
+    // into the rewritten directive: it is left to the engine.
+    let plain = |part: &str| !part.bytes().any(|byte| b"'\"\\\0".contains(&byte));
+    (plain(stack) && plain(&key) && plain(rest)).then(|| format!("@pushonce('{stack}', '{key}')"))
 }
 
 /// One `@name`, `@name (args)` or `@@name (args)` as Blade's statement pass finds it.
@@ -482,6 +484,9 @@ mod tests {
         same("@pushonce($name)");
         same("@pushonce('a:b\", 'c')");
         same("@pushonce(\"a'b:c\")");
+        // The engine's marker of a masked region, a NUL byte in the argument, is never dropped.
+        same("@pushonce('\0oxblade:0\0:chart')");
+        same("@pushonce('js:char\0t')");
     }
 
     #[test]
