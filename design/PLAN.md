@@ -4,6 +4,12 @@ Status: built as described, 6 December 2026. Linear: GIN-3473. Upstream commit
 `22a9986e13d73951b0c64295a9bbc19d5aac443f` (MIT). The plan had a read-only review from Codex
 `gpt-6.2-sol` (xhigh); its findings are folded in and marked **review** below.
 
+Changed after the release audit, 9 December 2026; the decisions in `decisions/` say how and why:
+`@routeis` patterns follow PHP's `fnmatch()`, `@haserror` is an `@if` on the view's error bag, the
+precompiler replaces directives in Blade's order, and `@inline` and `@mix` read inside the public
+directory only. This page keeps the plan as it was; `parity.toml`, the README and
+`threat-model.md` describe what is built.
+
 ## 1. What the PHP package is
 
 One service provider (`BladeDirectivesServiceProvider::boot`) registers 46 directive names through

@@ -1,0 +1,79 @@
+# Threat model
+
+This document describes the security boundaries, threats, and mitigations for `oxblade-directives` (`security_sensitive = true`). The package turns view data into HTML, writes JSON into `<script>` elements and reads files from the application's public directory. A mistake in any of the three is cross-site scripting or a file disclosure, where the PHP package it ports has both.
+
+## 1. Assets and sensitivity
+
+- **View data printed into HTML:** request input, user names and text from other services. Not secret, but printing it unescaped lets anyone who controls it run script in another user's browser.
+- **The public directory:** what the application ships. Files outside it (`.env`, sources, logs, other users' uploads) are not for the public, and `@inline` must never print them.
+- **Request facts:** the current route's alias and the validation error bag. They decide what a page shows and which fields are marked invalid.
+- **The Mix manifest and `hot` file:** build output. The URLs they hold go into `href` and `src` attributes.
+
+## 2. Trust boundaries and entry points
+
+1. **Templates are code.** Whoever writes a view can already print anything, so the template source, the directives' literal arguments and the patterns of `@routeis` are trusted.
+2. **View data is untrusted** until the application marks it as `oxblade::Html`. It reaches the output through the second argument of the inline `@istrue` and its siblings, `@dataAttributes` (keys and values), `@window`, the icon directives, `@nl2br`, `@count`, the case functions and the paths of `@style`, `@script` and `@mix`.
+3. **Request facts** come from the framework: the route alias through oxblade-laravel's `current_route_alias()`, the error bag as the view's `errors` and `form_errors` data or as the engine's `errors` object.
+4. **Files:** `@inline` reads one file under the public directory; `@mix` reads `mix-manifest.json` and `hot` from a directory under it.
+5. **Template source** passes through the precompiler before the engine sees it. It is a parser, and it must never panic, hang or turn text into a directive.
+
+## 3. Threats and mitigations
+
+### T1. Cross-site scripting through printed view data
+
+- **Risk:** the PHP package interpolates these values into HTML and JavaScript as they are: `@dataAttributes` prints a key into an attribute name, `@window` puts a value inside a `<script>` element, the inline `@istrue` echoes its second argument raw.
+- **Mitigation:**
+  - Every plain value goes through oxblade's `e()` before it reaches HTML; only a value the application marked as `oxblade::Html` passes unchanged.
+  - `@dataAttributes` accepts a key only as an attribute name: non-empty, printable ASCII without a quote, `<`, `>`, `/`, `=`, `&`, a backtick or `*`. The value is escaped.
+  - `@window` writes JSON with `<` and `>` escaped, so no value can close the `<script>` element; the name must be a JavaScript identifier.
+  - `@inline` percent-encodes the path it prints in its comment, so a path cannot end the comment or open markup.
+  - Checked by the `escaping` conformance cases, the `window-*` cases, `data_attribute_name` and the `data_attributes` fuzz target.
+
+### T2. File disclosure through `@inline`
+
+- **Risk:** PHP's `@inline` runs `include public_path($path)` with any literal: `../.env` prints a secret, and a `.php` file is executed.
+- **Mitigation:**
+  - The path may hold plain names only: no `..`, no root, no NUL byte.
+  - The target is resolved with `canonicalize` and must stay under the resolved public directory; on Linux the open handle is resolved again through `/proc/self/fd`, so a link swapped in after the check is seen too.
+  - It must be a regular file of at most 32 MiB, checked before the read and again on the bytes read, and valid UTF-8.
+  - Only `.html`, `.css` and `.js` files are printed; nothing is executed.
+  - Checked by `inline_refuses_what_it_should_not_print`, `inline_refuses_content_it_cannot_print_safely`, the `inline-*` conformance cases and the `inline` fuzz target.
+
+### T3. Reading outside the public directory with `@mix`
+
+- **Risk:** Laravel reads the manifest from whatever directory the second argument names, `../config` included, and a `hot` file there decides the host every asset loads from.
+- **Mitigation:** the directory may hold plain names only, so the manifest and the `hot` file come from inside the public directory. The URL a manifest entry gives is escaped into the attribute. Checked by `mix_reads_manifests_inside_the_public_directory_only` and the `mix` fuzz target.
+
+### T4. Denial of service
+
+- **Risk:** a route pattern or a field pattern with many wildcards makes a backtracking matcher take exponential time; a directive that prints unbounded output exhausts the render budget.
+- **Mitigation:**
+  - `fnmatch()` and `Str::is()` are matched in one pass over the text, with each `*` taking one more character when the rest fails; `many_stars_stay_linear` checks 200 stars against 2,000 characters.
+  - The precompiler scans the source once and searches for each directive's spelling only from the previous replacement onwards.
+  - `@dataAttributes` prints at most 1,000 attributes, `@haserror` reads a bag of at most 10,000 fields and `@inline` reads at most 32 MiB.
+  - The directives write through the engine's output budget, so a long file or many `@repeat` iterations stop at the environment's limits.
+
+### T5. Template confusion through the precompiler
+
+- **Risk:** the precompiler rewrites directives before the engine lexes the template. A rewrite inside an echo's expression or inside another directive's arguments would turn text into a directive; a lost marker would let a rewrite enter a verbatim block; a directive moved to where a letter precedes it would silently print as text.
+- **Mitigation:**
+  - The scanner skips the expression of every echo and the arguments of every directive, and never takes a spelling from there.
+  - The masked markers of verbatim and raw blocks (`\0oxblade:N\0`) are never rewritten.
+  - A directive that Blade replaces where a letter precedes it gets an empty echo in front (`{{ '' }}`), which the engine accepts anywhere and prints as nothing; the directive Blade leaves as text gets a second `@`.
+  - Rewrites keep the arguments as they were written, so the number of lines never changes.
+  - Checked by the `precompiler` unit tests, the `*-spelling-after-a-letter` conformance cases against PHP itself, and the `precompile` fuzz target.
+
+### T6. Supply chain and memory safety
+
+- **Mitigation:**
+  - `#![forbid(unsafe_code)]`, and `clippy::unwrap_used` and `clippy::expect_used` are denied in the library.
+  - Dependencies are oxblade, serde_json and, behind the `laravel` feature, oxblade-laravel. No network calls, no telemetry, no environment reads.
+  - `cargo-deny` (advisories, licences, bans, sources) runs in `scripts/kit ci` and in the kit's daily run.
+
+## 4. Residual risks and non-goals
+
+- `@inline` prints a file the application shipped as it is. Whatever that file contains, including script, is the application's decision. A link swapped in between the path check and the open is caught on Linux only; elsewhere the path check is all there is.
+- The paths of `@style`, `@script` and `@mix` are escaped, not checked: an application that lets a user choose them must check the scheme itself.
+- A `@window` value is in the page source for everyone who can load the page.
+- `@haserror` reads the engine's own `errors` object through its `first()`, `any()` and `all()` methods when the view shares no error data. That object doesn't list its fields, so a field name with `*` then matches nothing.
+- `@mix` reads the whole manifest into memory; a manifest of unreasonable size is the build's problem.
