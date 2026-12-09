@@ -35,9 +35,9 @@ This document describes the security boundaries, threats, and mitigations for `o
 - **Mitigation:**
   - The path may hold plain names only: no `..`, no root, no NUL byte.
   - The target is resolved with `canonicalize` and must stay under the resolved public directory; on Linux the open handle is resolved again through `/proc/self/fd`, so a link swapped in after the check is seen too.
-  - It must be a regular file of at most 32 MiB, checked before the read and again on the bytes read, and valid UTF-8.
+  - It must be a regular file. The type is checked before the open, because opening a FIFO waits for a writer, and again on the open handle. At most 32 MiB, checked before the read and again on the bytes read, and valid UTF-8.
   - Only `.html`, `.css` and `.js` files are printed; nothing is executed.
-  - Checked by `inline_refuses_what_it_should_not_print`, `inline_refuses_content_it_cannot_print_safely`, the `inline-*` conformance cases and the `inline` fuzz target.
+  - Checked by `inline_refuses_what_it_should_not_print`, `inline_refuses_a_fifo_without_waiting_for_a_writer`, `inline_refuses_content_it_cannot_print_safely`, the `inline-*` conformance cases and the `inline` fuzz target.
 
 ### T3. Reading outside the public directory with `@mix`
 

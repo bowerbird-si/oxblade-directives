@@ -181,7 +181,7 @@ validation errors of the request. See the [guide](docs/index.md).
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-55 tests · 204 PHP fixtures · 6 fuzz targets (counted by `kit readme`)
+56 tests · 204 PHP fixtures · 6 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

@@ -210,6 +210,14 @@ pub(crate) fn inline_from(public: &Path, path: &str) -> Result<String> {
     {
         return Err(outside());
     }
+    // Opening a FIFO or a device waits for a peer, so the type is checked before the open too.
+    if !fs::metadata(&target)
+        .map_err(|_| reject("cannot read the file"))?
+        .file_type()
+        .is_file()
+    {
+        return Err(reject("reads regular files only"));
+    }
     let file = File::open(&target).map_err(|_| reject("cannot read the file"))?;
     let metadata = file.metadata().map_err(|_| reject("cannot read the file"))?;
     if !metadata.file_type().is_file() {
@@ -497,6 +505,33 @@ mod tests {
         }
         let error = Assets::new().inline("/js/app.js").unwrap_err();
         assert_eq!(error.message, "@mix and @inline need a public directory");
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn inline_refuses_a_fifo_without_waiting_for_a_writer() {
+        let (dir, assets) = public(&[]);
+        let fifo = dir.path().join("pipe.js");
+        if !std::process::Command::new("mkfifo")
+            .arg(&fifo)
+            .status()
+            .is_ok_and(|status| status.success())
+        {
+            // No `mkfifo` on this machine.
+            return;
+        }
+        let (sent, received) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = sent.send(assets.inline("/pipe.js").map_err(|error| error.message));
+        });
+        // Opening a FIFO blocks until a writer comes, so the type is checked before the open.
+        let result = received
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .expect("@inline waited on a FIFO");
+        assert_eq!(
+            result,
+            Err("@inline reads regular files only: /pipe.js".to_owned())
+        );
     }
 
     #[test]
