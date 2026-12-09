@@ -167,6 +167,14 @@
             "html": "A XB"
         },
         {
+            "id": "istrue-inline-directive-text",
+            "html": "A @fa(user)B"
+        },
+        {
+            "id": "istrue-inline-spelling-after-a-letter",
+            "html": "xq b@istrue($v, 'q') c @istrue($v, 'q')d"
+        },
+        {
             "id": "istrue-inline-spaces",
             "html": "A xB"
         },

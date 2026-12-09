@@ -1,4 +1,7 @@
 //! Register the directives on an oxblade environment.
+//!
+//! Translated from `appstract/laravel-blade-directives` 1.14.0 (MIT), `src/directives.php`.
+//! Each directive's comment names its PHP form.
 
 use std::sync::Arc;
 
@@ -17,16 +20,16 @@ use oxblade::{
 
 use crate::{
     assets::Assets,
-    conditions,
+    conditions, errors,
     php::{self, fault},
-    precompiler,
+    precompiler, routes,
 };
 
 /// Registers every directive, with the default asset settings.
 ///
 /// With these settings `@mix` and `@inline` fail until a public directory is set with
-/// [`register_with`]. `@routeis`, `@routeisnot` and `@haserror` read request facts through the
-/// Laravel adapter's helpers, so they need a Laravel for Rust application.
+/// [`register_with`]. `@routeis` and `@routeisnot` match the route that the `laravel` feature's
+/// adapter publishes; without it they see no route. `@haserror` reads the view's `errors`.
 pub fn register<L: Loader>(blade: EnvironmentBuilder<L>) -> Result<EnvironmentBuilder<L>> {
     register_with(blade, &Assets::new())
 }
@@ -39,6 +42,8 @@ pub fn register_with<L: Loader>(
     let assets = Arc::new(assets.clone());
     let blade = blade.precompiler(precompiler::rewrite);
     let blade = conditions::register(blade)?;
+    let blade = routes::register(blade)?;
+    let blade = errors::register(blade);
     let blade = templates(blade)?;
     let blade = printing(blade, &assets)?;
     let blade = tags(blade, &assets)?;
@@ -88,9 +93,12 @@ fn printing<L: Loader>(blade: EnvironmentBuilder<L>, assets: &Assets) -> Result<
             "mix",
             {
                 let assets = Arc::clone(&assets);
-                move |args, out, _| out.escaped(&assets.mix(php::string_arg("@mix", args.values(), 0)?)?)
+                move |args, out, _| {
+                    let (path, directory) = mix_arguments("@mix", args.values())?;
+                    out.escaped(&assets.mix(path, directory)?)
+                }
             },
-            signature(&[TypeDesc::String]),
+            signature(&[TypeDesc::String, optional_string()]),
         )?
         .directive_fn_with_signature(
             "dataAttributes",
@@ -142,7 +150,10 @@ fn tags<L: Loader>(blade: EnvironmentBuilder<L>, assets: &Assets) -> Result<Envi
     };
     let mixtag = {
         let assets = Arc::clone(&assets);
-        html(move |args| assets.mix_tag(php::string_arg("@mix", args, 0)?))
+        html(move |args| {
+            let (path, directory) = mix_arguments("@mix", args)?;
+            assets.mix_tag(path, directory)
+        })
     };
     let blade = blade
         .tag("style", &[optional_string()], html(style))?
@@ -231,10 +242,11 @@ fn php_echo() -> Helper {
     helper
 }
 
-/// PHP's `@style`: a `<style>` opener without an argument, a `<link>` for a path.
+/// PHP's `@style`: a `<style>` opener without an argument or with PHP's other empty text `0`,
+/// a `<link>` for a path.
 fn style(args: &[Value<'_>]) -> Result<String> {
     match args {
-        [] => Ok("<style>".to_owned()),
+        [] | [Value::Int(0)] => Ok("<style>".to_owned()),
         [path] => Ok(format!(
             "<link rel=\"stylesheet\" href=\"{}\">",
             e(&php::strval(path)?)
@@ -243,13 +255,24 @@ fn style(args: &[Value<'_>]) -> Result<String> {
     }
 }
 
-/// PHP's `@script`: a `<script>` opener without an argument, a `<script src>` for a path.
+/// PHP's `@script`: a `<script>` opener without an argument or with `0`, a `<script src>` for
+/// a path.
 fn script(args: &[Value<'_>]) -> Result<String> {
     match args {
-        [] => Ok("<script>".to_owned()),
+        [] | [Value::Int(0)] => Ok("<script>".to_owned()),
         [path] => Ok(format!("<script src=\"{}\"></script>", e(&php::strval(path)?))),
         _ => Err(arity("@script", "no argument or a script path", args.len())),
     }
+}
+
+/// Reads `@mix`'s arguments: the entry and, optionally, the manifest directory.
+fn mix_arguments<'r, 'a>(name: &str, args: &'r [Value<'a>]) -> Result<(&'r str, &'r str)> {
+    let path = php::string_arg(name, args, 0)?;
+    let directory = match args.get(1) {
+        None | Some(Value::Null) => "",
+        Some(_) => php::string_arg(name, args, 1)?,
+    };
+    Ok((path, directory))
 }
 
 /// PHP's `@window('name', value)`: `<script>\nwindow.NAME = …;\n</script>`.
@@ -258,7 +281,7 @@ fn window(args: &[Value<'_>]) -> Result<String> {
         return Err(arity("@window", "a name and a value", args.len()));
     };
     let name = php::strval(name)?;
-    if !is_identifier(&name) {
+    if !window_name(&name) {
         return Err(fault(format!(
             "@window expects a JavaScript identifier as its name, got {name}"
         )));
@@ -269,7 +292,8 @@ fn window(args: &[Value<'_>]) -> Result<String> {
     Ok(format!("<script>\nwindow.{name} = {encoded};\n</script>"))
 }
 
-fn is_identifier(name: &str) -> bool {
+/// Whether a value can be the left side of `window.NAME = …`: a JavaScript identifier.
+pub(crate) fn window_name(name: &str) -> bool {
     let mut bytes = name.bytes();
     bytes
         .next()
@@ -297,41 +321,56 @@ fn icon(name: &str, class: &str, prefix: &str, args: &[Value<'_>]) -> Result<Str
 /// The most `@dataAttributes` prints.
 const MAX_DATA_ATTRIBUTES: usize = 1_000;
 
-/// PHP's `@dataAttributes(['a' => 1])`: `data-a="1"`, one attribute per entry.
+/// PHP's `@dataAttributes(['a' => 1])`: `data-a="1"`, one attribute per entry. As PHP's
+/// `(array)` cast does, a value that isn't a list or a map becomes one entry under `0`, and
+/// `None` becomes none.
 fn data_attributes(value: &Value<'_>) -> Result<String> {
-    let mut html = String::new();
-    let entries = value
-        .entries(MAX_DATA_ATTRIBUTES + 1)
-        .map_err(|_| fault("@dataAttributes expects a list or a map"))?;
+    let entries = match value {
+        Value::Null | Value::Json(serde_json::Value::Null) => Vec::new(),
+        Value::List(_)
+        | Value::Map(_)
+        | Value::Object(_)
+        | Value::Json(serde_json::Value::Array(_))
+        | Value::Json(serde_json::Value::Object(_)) => value
+            .entries(MAX_DATA_ATTRIBUTES + 1)
+            .map_err(|_| fault("@dataAttributes expects a list or a map"))?,
+        _ => vec![(Value::Int(0), value.clone())],
+    };
     if entries.len() > MAX_DATA_ATTRIBUTES {
         return Err(fault(format!(
             "@dataAttributes prints at most {MAX_DATA_ATTRIBUTES} attributes"
         )));
     }
-    for (index, (key, value)) in entries.into_iter().enumerate() {
-        if index > 0 {
-            html.push(' ');
-        }
-        let key = match key.scalar() {
-            Value::Int(index) => index.to_string(),
-            _ => php::strval(&key)?,
-        };
-        if key.is_empty()
-            || !key
-                .bytes()
-                .all(|byte| byte.is_ascii_graphic() && !b"\"'<>/=`&*".contains(&byte))
-        {
-            return Err(fault(format!(
-                "@dataAttributes key {key:?} is not a valid attribute name"
-            )));
-        }
-        html.push_str("data-");
-        html.push_str(&key);
-        html.push_str("=\"");
-        html.push_str(&e(&php::strval(&value)?));
-        html.push('"');
+    let mut attributes = Vec::with_capacity(entries.len());
+    for (key, value) in entries {
+        attributes.push(data_attribute(&key, &value)?);
     }
-    Ok(html)
+    Ok(attributes.join(" "))
+}
+
+/// One attribute of `@dataAttributes`: `data-{key}="{value}"`, with a key that can only be part
+/// of an attribute name and a value that is escaped HTML. A list's index is PHP's `0`, `1`, …
+/// key.
+pub(crate) fn data_attribute(key: &Value<'_>, value: &Value<'_>) -> Result<String> {
+    let key = match key.scalar() {
+        Value::Int(index) => index.to_string(),
+        _ => php::strval(key)?,
+    };
+    if !data_attribute_name(&key) {
+        return Err(fault(format!(
+            "@dataAttributes key {key:?} is not a valid attribute name"
+        )));
+    }
+    Ok(format!("data-{key}=\"{}\"", e(&php::strval(value)?)))
+}
+
+/// Whether a map key can be part of an HTML attribute name: printable ASCII without a quote,
+/// `<`, `>`, `/`, `=`, `&`, a backtick or `*`.
+pub(crate) fn data_attribute_name(key: &str) -> bool {
+    !key.is_empty()
+        && key
+            .bytes()
+            .all(|byte| byte.is_ascii_graphic() && !b"\"'<>/=`&*".contains(&byte))
 }
 
 /// PHP's `@count([...])`: the number of entries.
@@ -355,13 +394,22 @@ fn count(value: &Value<'_>) -> Result<i64> {
     i64::try_from(size).map_err(|_| fault("@count result is too large"))
 }
 
-/// PHP's `@kebab`, `@snake` and `@camel` with the value of their argument.
+/// PHP's `@kebab`, `@snake` and `@camel`. PHP converts the directive's source text, quotes
+/// included, so a leading capital gets a separator in front of it and `camel` leaves a leading
+/// capital alone; converting the value inside quotes gives the same text.
 fn case(name: &str, args: DirectiveArgs<'_, '_>) -> Result<String> {
     let value = args.get(0).map_err(|_| arity(name, "one string", 0))?;
+    let quoted = format!("'{}'", php::strval(value)?);
     // The case functions are methods of a string in the template language.
-    let converted = library::method(name, &Value::string(php::strval(value)?), Vec::new())
+    let converted = library::method(name, &Value::string(quoted), Vec::new())
         .ok_or_else(|| fault(format!("{name} is unavailable")))??;
-    converted.display()
+    let text = converted.display()?;
+    Ok(text
+        .strip_prefix('\'')
+        .unwrap_or(&text)
+        .strip_suffix('\'')
+        .unwrap_or(&text)
+        .to_owned())
 }
 
 /// Calls a built-in template function.

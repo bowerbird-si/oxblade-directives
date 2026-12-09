@@ -30,10 +30,13 @@ const DIFFERENCES: &[(&str, &str)] = &[
     ("inline-extensions", "`@inline`"),
     ("instanceof", "`@instanceof` has no equivalent"),
     ("missing-binding", "A missing binding is an error"),
+    (
+        "mix-containment",
+        "`@mix` reads its manifest inside the public directory",
+    ),
     ("no-classes", "`@instanceof` has no equivalent"),
     ("pushonce-one-argument", "`@pushonce`"),
     ("repeat-scoped", "`@repeat`"),
-    ("route-patterns", "`@routeis` patterns"),
     ("style-replaces-core", "`@style` replaces"),
     ("template-text", "Templates use Rust expressions"),
     ("window-escaping", "`@window`"),
@@ -293,6 +296,8 @@ async fn render_route(case: &Case) -> Result<String, String> {
                         }
                         if !errors.is_empty() {
                             laravel::view::share("errors", json!(errors.as_ref()));
+                            // Laravel for Rust shares every bag by name too, under `form_errors`.
+                            laravel::view::share("form_errors", json!({ "default": errors.as_ref() }));
                         }
                         Ok::<_, laravel::Error>(view("page", data.as_ref().clone()))
                     }

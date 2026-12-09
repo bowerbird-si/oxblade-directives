@@ -107,8 +107,60 @@
             "html": "A\n y\nB"
         },
         {
+            "id": "routeis-question-mark-no-match",
+            "html": "A\nB"
+        },
+        {
             "id": "routeis-bracket",
             "html": "A\n y\nB"
+        },
+        {
+            "id": "routeis-bracket-no-match",
+            "html": "A\nB"
+        },
+        {
+            "id": "routeis-bracket-range",
+            "html": "A\n y\nB"
+        },
+        {
+            "id": "routeis-bracket-range-no-match",
+            "html": "A\nB"
+        },
+        {
+            "id": "routeis-bracket-negated",
+            "html": "A\nB"
+        },
+        {
+            "id": "routeis-bracket-caret",
+            "html": "A\nB"
+        },
+        {
+            "id": "routeis-bracket-negated-match",
+            "html": "A\n y\nB"
+        },
+        {
+            "id": "routeis-bracket-class",
+            "html": "A\n y\nB"
+        },
+        {
+            "id": "routeis-bracket-class-no-match",
+            "html": "A\nB"
+        },
+        {
+            "id": "routeis-star-crosses-slash",
+            "html": "A\n y\nB"
+        },
+        {
+            "id": "routeis-stars-middle",
+            "html": "A\n y\nB"
+        },
+        {
+            "id": "routeis-unclosed-bracket",
+            "html": "A\nB"
+        },
+        {
+            "id": "routeis-empty-pattern",
+            "html": "A\nB"
         },
         {
             "id": "routeis-unnamed-route",
@@ -116,6 +168,10 @@
         },
         {
             "id": "routeis-unnamed-route-no-match",
+            "html": "A\nB"
+        },
+        {
+            "id": "routeis-unnamed-route-question-mark",
             "html": "A\nB"
         },
         {
@@ -128,6 +184,10 @@
         },
         {
             "id": "routeisnot-else",
+            "html": "A\n y\nB"
+        },
+        {
+            "id": "routeisnot-bracket",
             "html": "A\n y\nB"
         },
         {
@@ -153,6 +213,54 @@
         {
             "id": "haserror-leaves-message-alone",
             "html": "A\n[flash]\nB"
+        },
+        {
+            "id": "haserror-empty-message",
+            "html": "A\nB"
+        },
+        {
+            "id": "haserror-empty-then-message",
+            "html": "A\nB"
+        },
+        {
+            "id": "haserror-two-fields-both",
+            "html": "A\n err\nB"
+        },
+        {
+            "id": "haserror-two-fields-one",
+            "html": "A\nB"
+        },
+        {
+            "id": "haserror-list-of-fields",
+            "html": "A\n err\nB"
+        },
+        {
+            "id": "haserror-null-any",
+            "html": "A\n err\nB"
+        },
+        {
+            "id": "haserror-null-no-errors",
+            "html": "A\nB"
+        },
+        {
+            "id": "haserror-field-without-messages",
+            "html": "A\nB"
+        },
+        {
+            "id": "haserror-without-expression",
+            "error": "ArgumentCountError"
+        },
+        {
+            "id": "haserror-wildcard",
+            "html": "A\n err\nB"
+        },
+        {
+            "id": "haserror-wildcard-no-match",
+            "html": "A\nB"
+        },
+        {
+            "id": "haserror-spelling-after-a-letter",
+            "html": "x @haserror('email') y "
         }
     ]
 }

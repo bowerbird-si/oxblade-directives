@@ -22,6 +22,8 @@
     { "id": "istrue-inline-html-literal", "php": "A @istrue($v, '<b>bold</b>')\nB", "rust": "A @istrue(v, '<b>bold</b>')\nB", "data": { "v": true }, "rust_out": "A &lt;b&gt;bold&lt;/b&gt;B", "difference": "escaping" },
     { "id": "istrue-inline-variable", "php": "A @istrue($v, $name)\nB", "rust": "A @istrue(v, name)\nB", "data": { "v": true, "name": "An&na" }, "rust_out": "A An&amp;naB", "difference": "escaping" },
     { "id": "istrue-inline-call", "php": "A @istrue($v, strtoupper('x'))\nB", "rust": "A @istrue(v, 'x'.to_ascii_uppercase())\nB", "data": { "v": true } },
+    { "id": "istrue-inline-directive-text", "php": "A @istrue($v, '@fa(user)')\nB", "rust": "A @istrue(v, '@fa(user)')\nB", "data": { "v": true } },
+    { "id": "istrue-inline-spelling-after-a-letter", "php": "x@istrue($v, 'q') b@istrue($v, 'q') c @istrue($v, 'q')d", "rust": "x@istrue(v, 'q') b@istrue(v, 'q') c @istrue(v, 'q')d", "data": { "v": true }, "rust_out": "xq b@istrue(v, 'q') c @istrue(v, 'q')d", "difference": "template-text" },
     { "id": "istrue-inline-spaces", "php": "A @istrue($v,   'x'  )\nB", "rust": "A @istrue(v,   'x'  )\nB", "data": { "v": true } },
     { "id": "istrue-inline-adjacent", "php": "A @istrue($v, 'x')tail\nB", "rust": "A @istrue(v, 'x')tail\nB", "data": { "v": true } },
     { "id": "istrue-inline-multiline", "php": "A @istrue($v,\n  'x')\nB", "rust": "A @istrue(v,\n  'x')\nB", "data": { "v": true } },

@@ -1,6 +1,8 @@
 {
   "cases": [
     { "id": "mix-missing-manifest", "php": "A\n@mix('/js/app.js')\nB", "rust": "A\n@mix('/js/app.js')\nB", "data": {}, "public": { "manifest": false }, "rust_error": "Mix manifest not found" },
+    { "id": "mix-directory-outside-public", "php": "A\n@mix('/js/app.js', '../x')\nB", "rust": "A\n@mix('/js/app.js', '../x')\nB", "data": {}, "rust_error": "inside the public directory only", "difference": "mix-containment" },
+    { "id": "mix-directory-without-manifest", "php": "A\n@mix('/js/app.js', 'admin')\nB", "rust": "A\n@mix('/js/app.js', 'admin')\nB", "data": {}, "rust_error": "Mix manifest not found" },
     { "id": "mix-css", "php": "A\n@mix('/css/app.css')\nB", "rust": "A\n@mix('/css/app.css')\nB", "data": {} },
     { "id": "mix-js", "php": "A\n@mix('/js/app.js')\nB", "rust": "A\n@mix('/js/app.js')\nB", "data": {} },
     { "id": "mix-double-quoted", "php": "A\n@mix(\"/css/app.css\")\nB", "rust": "A\n@mix(\"/css/app.css\")\nB", "data": {} },
@@ -41,6 +43,6 @@
     { "id": "inline-other-extension", "php": "A\n@inline('/readme.txt')\nB", "rust": "A\n@inline('/readme.txt')\nB", "data": {}, "rust_error": "supports .html, .css and .js", "difference": "inline-extensions" },
     { "id": "inline-missing-file", "php": "A\n@inline('/nope.js')\nB", "rust": "A\n@inline('/nope.js')\nB", "data": {}, "rust_error": "cannot read" },
     { "id": "inline-dynamic", "php": "A\n@inline($p)\nB", "rust": "A\n@inline(p)\nB", "data": { "p": "/js/app.js" }, "rust_out": "A\n<script>\n/* /js/app.js */\nconsole.log(\"app\");\n</script>\nB", "difference": "evaluated-arguments" },
-    { "id": "inline-outside-public", "php": "A\n@inline('../public/js/app.js')\nB", "rust": "A\n@inline('../public/js/app.js')\nB", "data": {}, "rust_error": "cannot read", "difference": "inline-containment" }
+    { "id": "inline-outside-public", "php": "A\n@inline('../public/js/app.js')\nB", "rust": "A\n@inline('../public/js/app.js')\nB", "data": {}, "rust_error": "inside the public directory only", "difference": "inline-containment" }
   ]
 }

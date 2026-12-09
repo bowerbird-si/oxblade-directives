@@ -87,6 +87,14 @@
             "error": "Illuminate\\Foundation\\MixManifestNotFoundException"
         },
         {
+            "id": "mix-directory-outside-public",
+            "error": "Illuminate\\Foundation\\MixManifestNotFoundException"
+        },
+        {
+            "id": "mix-directory-without-manifest",
+            "error": "Illuminate\\Foundation\\MixManifestNotFoundException"
+        },
+        {
             "id": "mix-css",
             "html": "A\n<link rel=\"stylesheet\" href=\"/css/app.css?id=def456\">\nB"
         },
