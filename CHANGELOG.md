@@ -17,8 +17,8 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 - `BladeDirectivesServiceProvider` registers them in a Laravel for Rust application and reads the
   public directory and `app.debug` from it (feature `laravel`).
 - `Assets` holds the public directory and Laravel's `app.mix_url` and `app.mix_hot_proxy_url`.
-- `istrue`, `isfalse`, `isnull`, `isnotnull` and `typeof` as functions for any expression.
-- 170 conformance cases whose fixtures Laravel 13.45.0 with the PHP package generates.
+- `istrue`, `isfalse`, `isnull`, `isnotnull`, `typeof`, `routeis` and `routeisnot` as functions for any expression.
+- 204 conformance cases whose fixtures Laravel 13.45.0 with the PHP package generates.
 - Docs: getting started, the directives, a cookbook, migrating from PHP, troubleshooting and security.
 
 ### Differences from the PHP package
@@ -26,7 +26,8 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 - Printed values are HTML-escaped where PHP echoed them raw; trusted HTML passes as it is.
 - `@instanceof` fails the render: Rust view data has no classes.
 - `@dump` and `@dd` are oxblade's own directives.
-- `@routeis` and `@routeisnot` patterns use `*` only.
+- `@mix` reads its manifest and `hot` file from inside the public directory, where Laravel
+  followed a second argument with `..` too.
 - `@window` always writes a JSON value and escapes `<` and `>`; `@inline` takes expressions, reads
   text inside the public directory only, and names the path in its comment without quotes.
 - Arguments are evaluated, a missing binding is an error, and `@repeat` nests and scopes `iteration`.

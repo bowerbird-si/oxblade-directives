@@ -2,7 +2,7 @@
 # docs/index.md. Keep the claims in step with the README.
 
 tagline = "Handy extra Blade directives for oxblade: @istrue, @routeis, @mix, @pushonce, @fa and more."
-lead = "A Rust port of appstract/laravel-blade-directives for oxblade and Laravel for Rust: the same 46 directive names and the same output, with Rust expressions in place of PHP's. Output is checked against 170 fixtures that PHP itself generates, and every deliberate difference is documented."
+lead = "A Rust port of appstract/laravel-blade-directives for oxblade and Laravel for Rust: the same 46 directive names and the same output, with Rust expressions in place of PHP's. Output is checked against 204 fixtures that PHP itself generates, and every deliberate difference is documented."
 install = "cargo add oxblade-directives --git https://github.com/bowerbird-si/oxblade-directives"
 
 [[feature]]
@@ -11,11 +11,11 @@ text = "`@istrue`, `@isfalse`, `@isnull`, `@isnotnull`, `@typeof`, `@routeis`, `
 
 [[feature]]
 title = "PHP is the oracle"
-text = "170 cases are rendered by Laravel 13.45 with the PHP package and by this crate, and the output is compared byte for byte."
+text = "204 cases are rendered by Laravel 13.45 with the PHP package and by this crate, and the output is compared byte for byte."
 
 [[feature]]
 title = "Conditions with PHP's rules"
-text = "`@istrue` uses PHP's truthiness and treats `None` as unset; `@typeof` compares with `gettype()` names; `@haserror` reads the default error bag."
+text = "`@istrue` uses PHP's truthiness and treats `None` as unset; `@typeof` compares with `gettype()` names; `@routeis` matches with `fnmatch()` rules; `@haserror` reads the default error bag."
 
 [[feature]]
 title = "Assets"

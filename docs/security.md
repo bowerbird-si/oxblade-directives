@@ -19,9 +19,9 @@ The directives turn view data into HTML, and three of them read files or configu
 
 **`@inline` stays inside the public directory.** The path is resolved first and must stay under the public directory; `..` and symbolic links that lead outside are refused. The file must be UTF-8 text of at most 32 MiB with an `.html`, `.css` or `.js` extension. Its content is printed as it is, because it is a file the application shipped.
 
-**`@mix` returns what the manifest says.** The manifest is a file of the application; the URL it maps an entry to is printed escaped.
+**`@mix` reads its manifest inside the public directory.** Laravel reads `mix-manifest.json` from whatever directory the second argument names, `..` included; here that directory must be made of plain names, so the manifest and the `hot` file come from inside the public directory. The manifest is a file of the application; the URL it maps an entry to is printed escaped.
 
-**Renders stay bounded.** The directives write through the engine's output budget: a long inlined file, a huge `@window` value or many `@repeat` iterations stop at the limits of the oxblade environment.
+**Renders stay bounded.** The directives write through the engine's output budget: a long inlined file, a huge `@window` value or many `@repeat` iterations stop at the limits of the oxblade environment. `@dataAttributes` prints at most 1,000 attributes, `@inline` reads at most 32 MiB, and `@haserror` reads a bag of at most 10,000 fields.
 
 ## What the application must still do
 

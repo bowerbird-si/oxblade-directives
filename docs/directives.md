@@ -54,7 +54,7 @@ A binding that doesn't exist fails the render, where PHP's `isset()` would be fa
 
 ### `@routeis`, `@routeisnot`
 
-`@routeis` shows its body when the name of the current route matches its pattern; `@routeisnot` when it doesn't. A pattern is the route's alias with `*` for any part of it: `admin.*`. `@else` works inside both. These directives need a Laravel for Rust application.
+`@routeis` shows its body when the name of the current route matches its pattern; `@routeisnot` when it doesn't. The pattern follows PHP's `fnmatch()`: `*` stands for any text, `?` for one character and `[abc]` for one of those characters. `@else` works inside both. With the `laravel` feature they match the route that Laravel for Rust publishes for the request; without it no route is known, so only `*` matches.
 
 ```blade
 @routeis('admin.*')
@@ -66,11 +66,11 @@ A binding that doesn't exist fails the render, where PHP's `isset()` would be fa
 @endrouteisnot
 ```
 
-PHP matches with `fnmatch()`, which also understands `?`, `[…]` and `\`; here only `*` is a wildcard, because the Laravel adapter gives a package the current route through its `route_is()` helper alone ([oxblade#120](https://github.com/bowerbird-si/oxblade/issues/120) asks for the route name itself). A route without an alias never matches.
+A route without a name matches `*` and nothing else, as in PHP.
 
 ### `@haserror`
 
-`@haserror` shows its body when the field has a validation message in the default error bag. It doesn't define `message`, unlike Laravel's `@error`, so a variable of that name keeps its value.
+`@haserror` shows its body when the field has a validation message in the default error bag, as Laravel's `MessageBag::has()` decides it: the first message must be something other than the empty string. Several fields all need one, `@haserror(None)` is true when the bag has any message, and a `*` in a field name stands for any text, as in `@haserror('user.*')`. It doesn't define `message`, unlike Laravel's `@error`, so a variable of that name keeps its value. Without an expression the render fails, as PHP's `has()` does.
 
 ```blade
 @haserror('email')
@@ -268,4 +268,4 @@ foo_bar foo-bar fooBar
 
 ## Names of this package
 
-The conditions are functions too: `istrue(value)`, `isfalse(value)`, `isnull(value)`, `isnotnull(value)` and `typeof(value, 'type')` return a boolean in any expression. Names that start with `directives::` are the package's internals; don't use them in templates.
+The conditions are functions too: `istrue(value)`, `isfalse(value)`, `isnull(value)`, `isnotnull(value)`, `typeof(value, 'type')`, `routeis(pattern)` and `routeisnot(pattern)` return a boolean in any expression. Names that start with `directives::` are the package's internals; don't use them in templates.

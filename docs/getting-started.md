@@ -30,7 +30,7 @@ let assets = Assets::new().public_dir("public");
 let blade = oxblade_directives::register_with(Environment::builder(loader), &assets)?.build();
 ```
 
-`@routeis`, `@routeisnot` and `@haserror` read the current route and the validation errors through the Laravel adapter. Outside a Laravel for Rust application they fail the render.
+`@routeis` and `@routeisnot` need the `laravel` feature and a request of a Laravel for Rust application: outside one they know no route, so only `*` matches. `@haserror` reads the validation errors of the request; a standalone environment has none until its `RequestContext` carries them.
 
 ## In a Laravel for Rust application
 

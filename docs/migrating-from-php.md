@@ -16,10 +16,10 @@ The directives keep their names and their output. What changes is the code betwe
 | `@typeof($count, 'integer') … @endtypeof` | `@typeof(count, 'integer') … @endtypeof` |
 | `@routeis('admin.*') … @endrouteis` | `@routeis('admin.*') … @endrouteis` |
 | `@routeisnot('checkout') … @endrouteisnot` | `@routeisnot('checkout') … @endrouteisnot` |
-| `@haserror('email') … @endhaserror` | `@haserror('email') … @endhaserror` |
+| `@haserror('email') … @endhaserror`, `@haserror(null) … @endhaserror` | `@haserror('email') … @endhaserror`, `@haserror(None) … @endhaserror` |
 | `@instanceof($user, App\Models\User) … @endinstanceof` | none: add a boolean field to the view model |
 
-A variable that the view doesn't receive fails the render here, where `@istrue($missing)` was false in PHP. `@routeis` patterns use `*` only, not `fnmatch()`'s `?` and `[…]`. An unnamed route never matches `@routeis`.
+A variable that the view doesn't receive fails the render here, where `@istrue($missing)` was false in PHP. `@routeis` patterns match as PHP's `fnmatch()` does, and a route without a name matches `*` only.
 
 ## Assets
 

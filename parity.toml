@@ -24,12 +24,12 @@ command = "conformance/generate.sh"
 outputs = ["conformance/fixtures"]
 
 [fixtures]
-count = 170
+count = 204
 source = "self"
 
 [parity]
 level = "full"
-verified = 2026-12-06
+verified = 2026-12-09
 
 # One row per upstream ability. A row is covered when the port renders what PHP renders for the
 # inputs the PHP package documents; the README's "Differences from PHP" lists where the port goes
@@ -140,11 +140,15 @@ core = true
 tests = [
   "crates/oxblade-directives/tests/conformance.rs::html_directives_match_php",
   "crates/oxblade-directives/src/assets.rs::mix_reads_the_manifest_and_prefixes_the_url",
+  "crates/oxblade-directives/src/assets.rs::mix_reads_a_manifest_directory_as_laravel_does",
   "crates/oxblade-directives/src/assets.rs::a_hot_file_points_at_the_development_server",
+  "crates/oxblade-directives/src/assets.rs::mix_without_a_usable_manifest_fails_like_laravel",
+  "crates/oxblade-directives/src/assets.rs::mix_reads_manifests_inside_the_public_directory_only",
   "conformance/cases/html.json#mix-css",
   "conformance/cases/html.json#mix-js",
   "conformance/cases/html.json#mix-hot",
   "conformance/cases/html.json#mix-missing-entry-debug",
+  "conformance/cases/html.json#mix-directory-without-manifest",
 ]
 
 [[ability]]
@@ -187,39 +191,46 @@ id = "directive.inline"
 upstream = "@inline('/js/manifest.js')"
 status = "diverged"
 core = true
-reason = "The comment above the content names the path without PHP's quotes, so the output differs by those two characters. The path may also be an expression and must stay inside the public directory, files are read as UTF-8 text, and other extensions fail the render; PHP needs a literal, prints nothing for other extensions and runs PHP code in the file."
+reason = "The comment above the content names the path without PHP's quotes, so the output differs by those two characters. The path may also be an expression and must stay inside the public directory, the file must be UTF-8 text of at most 32 MiB, and other extensions fail the render; PHP needs a literal, prints nothing for other extensions and runs PHP code in the file."
 tests = [
   "crates/oxblade-directives/tests/conformance.rs::html_directives_match_php",
   "crates/oxblade-directives/src/assets.rs::inline_wraps_the_file_for_its_type",
   "crates/oxblade-directives/src/assets.rs::inline_refuses_what_it_should_not_print",
+  "crates/oxblade-directives/src/assets.rs::inline_refuses_content_it_cannot_print_safely",
+  "crates/oxblade-directives/src/assets.rs::the_comment_holds_a_path_that_can_only_be_a_comment",
   "conformance/cases/html.json#inline-js",
   "conformance/cases/html.json#inline-css",
   "conformance/cases/html.json#inline-html",
+  "conformance/cases/html.json#inline-outside-public",
 ]
 
 [[ability]]
 id = "directive.routeis"
 upstream = "@routeis('webshop.checkout') … @endrouteis"
-status = "diverged"
+status = "covered"
 core = true
-reason = "A pattern uses `*` as its only wildcard, as Laravel's own `routeIs()` does; PHP matches with `fnmatch()`, which also understands `?`, `[…]` and `\\`. The Laravel adapter gives a package the current route through its `route_is()` helper, which knows `*` only."
 tests = [
   "crates/oxblade-directives/tests/conformance.rs::routes_match_php",
+  "crates/oxblade-directives/src/fnmatch.rs::stars_questions_and_literals",
+  "crates/oxblade-directives/src/fnmatch.rs::sets",
+  "crates/oxblade-directives/src/fnmatch.rs::escapes_and_unclosed_sets_are_literal",
   "conformance/cases/routes.json#routeis-match",
   "conformance/cases/routes.json#routeis-star",
   "conformance/cases/routes.json#routeis-question-mark",
+  "conformance/cases/routes.json#routeis-bracket-class",
+  "conformance/cases/routes.json#routeis-unnamed-route",
 ]
 
 [[ability]]
 id = "directive.routeisnot"
 upstream = "@routeisnot('webshop.checkout') … @endrouteisnot"
-status = "diverged"
+status = "covered"
 core = true
-reason = "The same patterns as `@routeis`: `*` only, where PHP matches with `fnmatch()`."
 tests = [
   "crates/oxblade-directives/tests/conformance.rs::routes_match_php",
   "conformance/cases/routes.json#routeisnot-match",
   "conformance/cases/routes.json#routeisnot-no-match",
+  "conformance/cases/routes.json#routeisnot-bracket",
 ]
 
 [[ability]]
@@ -351,9 +362,19 @@ status = "covered"
 core = true
 tests = [
   "crates/oxblade-directives/tests/conformance.rs::routes_match_php",
+  "crates/oxblade-directives/src/errors.rs::a_field_needs_a_first_message_that_isn_t_empty",
+  "crates/oxblade-directives/src/errors.rs::a_null_key_asks_for_any_message",
+  "crates/oxblade-directives/src/errors.rs::a_list_of_keys_stands_for_its_items_and_a_star_for_any_text",
+  "crates/oxblade-directives/src/errors.rs::the_engine_s_error_object_is_read_through_its_methods",
   "conformance/cases/routes.json#haserror-field",
   "conformance/cases/routes.json#haserror-else",
   "conformance/cases/routes.json#haserror-leaves-message-alone",
+  "conformance/cases/routes.json#haserror-two-fields-one",
+  "conformance/cases/routes.json#haserror-null-any",
+  "conformance/cases/routes.json#haserror-wildcard",
+  "conformance/cases/routes.json#haserror-wildcard-several-stars",
+  "conformance/cases/routes.json#haserror-wildcard-letters-after",
+  "crates/oxblade-directives/src/fnmatch.rs::str_is_treats_everything_but_a_star_as_literal",
 ]
 
 [[ability]]

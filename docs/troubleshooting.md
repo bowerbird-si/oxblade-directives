@@ -44,6 +44,12 @@ Each entry names a symptom, its cause and the fix. The messages are the ones the
 
 **Fix.** Serve the file from inside the public directory. `@inline` never reads outside it, where PHP's `include` did.
 
+## `@mix reads manifests inside the public directory only: …`
+
+**Cause.** The second argument of `@mix`, the directory of the manifest, has `..` or a root in it. Laravel's `mix()` followed such a directory anywhere.
+
+**Fix.** Pass a directory of plain names under the public directory, such as `@mix('/js/app.js', 'admin')`, or none for the public directory itself.
+
 ## `@inline supports .html, .css and .js files only: …`
 
 **Cause.** The file has another extension.
@@ -80,11 +86,17 @@ Each entry names a symptom, its cause and the fix. The messages are the ones the
 
 **Fix.** Use keys made of letters, digits, `-`, `_`, `:` and `.`. PHP printed the key as it was, which let a bad key end the attribute.
 
-## `@routeis` fails with an unknown function, or prints nothing
+## `@routeis` prints nothing
 
-**Cause.** `@routeis` and `@routeisnot` read the current route through `route_is()`, a helper of the Laravel adapter for oxblade. A standalone environment has no such helper, and a route without an alias never matches.
+**Cause.** `@routeis` and `@routeisnot` match the route that Laravel for Rust publishes for a request. Built without the `laravel` feature, or rendered outside such a request, they know no route, so only `*` matches. A route without an alias matches `*` only, as in PHP.
 
-**Fix.** Render through a Laravel for Rust application, and give the route an alias; `share_route_alias("admin.index")` in its handler, as the framework does for named routes. In a standalone environment, pass the route name as view data and use `@if (route == 'admin.index')`.
+**Fix.** Enable the `laravel` feature and render through the application; `share_route_alias("admin.index")` in a route's handler publishes its alias, as the framework does for named routes. In a standalone environment, pass the route name as view data and use `@if (route == 'admin.index')`.
+
+## `@haserror needs a field`
+
+**Cause.** `@haserror` has no expression, or only `()`. PHP's `$errors->has()` fails the same way, with an argument count error.
+
+**Fix.** Name a field: `@haserror('email')`, several as `@haserror('email', 'name')`, or `@haserror(None)` for any error at all.
 
 ## A directive's output is glued to the next line
 
