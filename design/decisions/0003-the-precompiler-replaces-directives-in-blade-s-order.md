@@ -35,7 +35,10 @@ the template.
    leaves it.
 4. The blanks after a directive without arguments stay in the template, as PHP keeps them.
 5. Arguments are kept as written, so the template keeps its lines and diagnostics keep their
-   positions.
+   positions. `@pushonce` is the exception: PHP's `trim()` and its `list()` reshape the argument
+   into a stack and a key, so the blanks around it and the text after the group go. The rewrite
+   refuses an argument with a quote, a backslash or a NUL byte, so the marker of a masked region
+   inside one is never dropped.
 
 ## Consequences
 
@@ -43,5 +46,5 @@ the template.
   this with PHP's own output.
 - A directive inside an echo or another directive's arguments is never rewritten, where PHP would
   replace it and fail.
-- The `precompile` fuzz target checks that a rewrite never changes the number of lines or of masked
-  markers.
+- The `precompile` fuzz target checks that a rewrite never changes the number of lines, except
+  for `@pushonce` and `@haserror`, and never removes the marker of a masked region.

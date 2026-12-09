@@ -37,7 +37,8 @@ request's error bag, but it can't take an `@else`.
    - `form_errors.default`, the bags Laravel for Rust shares by name;
    - else the fields under `errors`, when a view shares them as data;
    - else the engine's `errors` object, through its `first()`, `any()` and `all()` methods.
-3. Without an expression the helper is called with two arguments and fails, as PHP's `has()` does.
+3. Without an expression the helper gets `None` for the keys and fails with `@haserror needs a
+   field`, as PHP's `has()` fails without an argument.
 4. The bag is read through at most 10,000 fields.
 
 ## Consequences
@@ -47,5 +48,5 @@ request's error bag, but it can't take an `@else`.
 - With the engine's object a field name with `*` matches nothing, because the object doesn't list
   its fields. The threat model notes it; a Laravel for Rust application always has `form_errors`.
 - The conformance harness shares `form_errors` next to `errors`, as the framework's provider does.
-- oxblade's `errors.has()` differs from Laravel 13.45; that is the engine's to decide and is
-  reported to its repository.
+- oxblade's `errors.has()` and `@error` follow the older rule; that is the engine's to decide and
+  is reported as bowerbird-si/oxblade#173.

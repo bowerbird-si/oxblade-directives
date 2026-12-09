@@ -2,3 +2,6 @@
 /conformance/php/vendor
 /fuzz/target
 /fuzz/corpus/*/.*
+/fuzz/artifacts
+# Units libFuzzer adds to a corpus while it runs; the seeds have words for names.
+/fuzz/corpus/*/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*

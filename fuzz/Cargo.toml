@@ -1,0 +1,59 @@
+[package]
+name = "oxblade-directives-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+members = ["."]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+oxblade-directives = { path = "../crates/oxblade-directives" }
+serde_json = "1"
+tempfile = "3"
+
+[[bin]]
+name = "precompile"
+path = "fuzz_targets/precompile.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fnmatch"
+path = "fuzz_targets/fnmatch.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mix"
+path = "fuzz_targets/mix.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "inline"
+path = "fuzz_targets/inline.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "data_attributes"
+path = "fuzz_targets/data_attributes.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "has_error"
+path = "fuzz_targets/has_error.rs"
+test = false
+doc = false
+bench = false

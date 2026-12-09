@@ -1,0 +1,1 @@
+A\n@haserror('email')\n err\n@else\n ok\n@endhaserror\nB
