@@ -42,9 +42,12 @@
     { "id": "haserror-null-any", "php": "A\n@haserror(null)\n err\n@endhaserror\nB", "rust": "A\n@haserror(None)\n err\n@endhaserror\nB", "data": {}, "errors": { "email": ["Bad"] }, "route": "/checkout" },
     { "id": "haserror-null-no-errors", "php": "A\n@haserror(null)\n err\n@endhaserror\nB", "rust": "A\n@haserror(None)\n err\n@endhaserror\nB", "data": {}, "route": "/checkout" },
     { "id": "haserror-field-without-messages", "php": "A\n@haserror('email')\n err\n@endhaserror\nB", "rust": "A\n@haserror('email')\n err\n@endhaserror\nB", "data": {}, "errors": { "email": [] }, "route": "/checkout" },
-    { "id": "haserror-without-expression", "php": "A\n@haserror\n err\n@endhaserror\nB", "rust": "A\n@haserror\n err\n@endhaserror\nB", "data": {}, "errors": { "email": ["Bad"] }, "route": "/checkout", "public": { "app_debug": true }, "rust_error": "expects the error bag" },
+    { "id": "haserror-without-expression", "php": "A\n@haserror\n err\n@endhaserror\nB", "rust": "A\n@haserror\n err\n@endhaserror\nB", "data": {}, "errors": { "email": ["Bad"] }, "route": "/checkout", "public": { "app_debug": true }, "rust_error": "needs a field" },
     { "id": "haserror-wildcard", "php": "A\n@haserror('user.*')\n err\n@endhaserror\nB", "rust": "A\n@haserror('user.*')\n err\n@endhaserror\nB", "data": {}, "errors": { "user.email": ["Bad"] }, "route": "/checkout" },
     { "id": "haserror-wildcard-no-match", "php": "A\n@haserror('admin.*')\n err\n@endhaserror\nB", "rust": "A\n@haserror('admin.*')\n err\n@endhaserror\nB", "data": {}, "errors": { "user.email": ["Bad"] }, "route": "/checkout" },
+    { "id": "haserror-wildcard-several-stars", "php": "A\n@haserror('user.*.email')\n err\n@endhaserror\nB", "rust": "A\n@haserror('user.*.email')\n err\n@endhaserror\nB", "data": {}, "errors": { "user.profile.email": ["Bad"] }, "route": "/checkout" },
+    { "id": "haserror-wildcard-several-stars-no-match", "php": "A\n@haserror('user.*.email')\n err\n@endhaserror\nB", "rust": "A\n@haserror('user.*.email')\n err\n@endhaserror\nB", "data": {}, "errors": { "user.email.name": ["Bad"] }, "route": "/checkout" },
+    { "id": "haserror-wildcard-letters-after", "php": "A\n@haserror('a*b')\n err\n@endhaserror\nB", "rust": "A\n@haserror('a*b')\n err\n@endhaserror\nB", "data": {}, "errors": { "axbb": ["Bad"] }, "route": "/checkout" },
     { "id": "haserror-spelling-after-a-letter", "php": "x@haserror('email') @haserror('email') y @endhaserror", "rust": "x@haserror('email') @haserror('email') y @endhaserror", "data": {}, "errors": { "email": ["Bad"] }, "route": "/checkout" }
   ]
 }

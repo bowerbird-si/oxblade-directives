@@ -138,7 +138,7 @@ pub(crate) const HAS_ERROR: &str = "directives::has_error";
 /// arguments of `has()`. Without an expression PHP calls `has()` with no field, which fails.
 fn has_error(args: Option<&str>) -> Option<String> {
     let Some(args) = args.filter(|args| !php_trim(args).is_empty()) else {
-        return Some(format!("@if ({HAS_ERROR}({ERRORS}, {BAGS}))"));
+        return Some(format!("@if ({HAS_ERROR}({ERRORS}, {BAGS}, None))"));
     };
     // Joined again with their commas, the parts are the expression as it was written.
     let fields = split_top_level(args)?.join(",");
@@ -408,7 +408,7 @@ mod tests {
     /// What `@haserror('email')` becomes.
     const IF_EMAIL: &str = "@if (directives::has_error(errors ?? None, form_errors ?? None, ['email']))";
     /// What `@haserror` without an expression becomes.
-    const IF_ANY: &str = "@if (directives::has_error(errors ?? None, form_errors ?? None))";
+    const IF_ANY: &str = "@if (directives::has_error(errors ?? None, form_errors ?? None, None))";
 
     fn same(source: &str) {
         assert_eq!(rewrite(source), source);

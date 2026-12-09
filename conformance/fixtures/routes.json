@@ -259,6 +259,18 @@
             "html": "A\nB"
         },
         {
+            "id": "haserror-wildcard-several-stars",
+            "html": "A\n err\nB"
+        },
+        {
+            "id": "haserror-wildcard-several-stars-no-match",
+            "html": "A\nB"
+        },
+        {
+            "id": "haserror-wildcard-letters-after",
+            "html": "A\n err\nB"
+        },
+        {
             "id": "haserror-spelling-after-a-letter",
             "html": "x @haserror('email') y "
         }

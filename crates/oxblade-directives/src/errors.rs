@@ -39,7 +39,14 @@ pub(crate) fn register<L: Loader>(blade: EnvironmentBuilder<L>) -> EnvironmentBu
             };
             Ok(Value::Bool(has_error(errors, bags, keys)?))
         }),
-        Signature::new(vec![TypeDesc::Any, TypeDesc::Any, TypeDesc::Any], TypeDesc::Bool),
+        Signature::new(
+            vec![
+                TypeDesc::Any,
+                TypeDesc::Any,
+                TypeDesc::Option(Box::new(TypeDesc::Any)),
+            ],
+            TypeDesc::Bool,
+        ),
     )
 }
 
@@ -48,6 +55,13 @@ pub(crate) fn register<L: Loader>(blade: EnvironmentBuilder<L>) -> EnvironmentBu
 /// empty string. A first key that is a list stands for its items, and a key with `*` names the
 /// first field it matches.
 pub(crate) fn has_error<'a>(errors: &Value<'a>, bags: &Value<'a>, keys: &Value<'_>) -> Result<bool> {
+    if keys.is_null() {
+        // The precompiler writes no list for `@haserror` without an expression: PHP's `has()`
+        // fails then, with an argument count error.
+        return Err(fault(
+            "@haserror needs a field, as PHP's has() does: @haserror('email')",
+        ));
+    }
     let bag = Bag::read(errors, bags)?;
     if bag.first_of_all()?.is_none() {
         // `isEmpty()`: a field without messages doesn't make a bag.
@@ -394,7 +408,7 @@ mod tests {
         // Without a field, PHP's `has()` fails wherever the view has an error bag.
         for template in ["A @haserror H @endhaserror", "A @haserror() H @endhaserror"] {
             let error = in_request(&bags, template).unwrap_err();
-            assert!(error.message.contains("directives::has_error expects"), "{error}");
+            assert!(error.message.contains("@haserror needs a field"), "{error}");
             assert!(in_request(&json!({}), template).is_err());
         }
     }

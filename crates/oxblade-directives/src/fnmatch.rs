@@ -209,13 +209,25 @@ pub(crate) fn str_is(pattern: &str, text: &str) -> bool {
     let Some(mut rest) = text.strip_prefix(first) else {
         return false;
     };
+    let closes_with_star = pattern.ends_with('*');
+    // Without a closing star the last segment ends the text, and no other segment takes it.
+    let last = (!closes_with_star).then(|| segments.next_back()).flatten();
+    if let Some(last) = last {
+        let Some(tail) = rest.strip_suffix(last) else {
+            return false;
+        };
+        rest = tail;
+    } else if !closes_with_star {
+        // The pattern is one literal.
+        return rest.is_empty();
+    }
     for segment in segments {
         match rest.find(segment) {
             Some(at) => rest = &rest[at + segment.len()..],
             None => return false,
         }
     }
-    pattern.ends_with('*') || rest.is_empty()
+    true
 }
 
 #[cfg(test)]
@@ -325,6 +337,16 @@ mod tests {
             ("a*", "a", true),
             ("a*b*c", "aXbYc", true),
             ("a*b*c", "acb", false),
+            // A literal after several stars ends the text; the stars take what comes before.
+            ("a*b", "aXbb", true),
+            ("*****x", "xxxxx", true),
+            ("**a", "xa", true),
+            ("a*b*c", "aXbYcZc", true),
+            ("a*b*c", "aXbYcZ", false),
+            ("*a*b", "xaXb", true),
+            ("*a*b", "xaXbxx", false),
+            ("a*b", "ab", true),
+            ("a*b", "a", false),
             ("a.b", "axb", false),
             ("a?b", "axb", false),
             ("a[bc]d", "a[bc]d", true),
