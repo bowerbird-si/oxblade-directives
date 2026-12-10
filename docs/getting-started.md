@@ -69,7 +69,7 @@ config.set(Assets::new().mix_url("https://cdn.example.com"));
 - a `hot` file with the URL of the development server: `@mix` then points there, as `//localhost:8080/js/app.js`, unless `app.mix_hot_proxy_url` is set;
 - otherwise `mix-manifest.json`, which maps each entry to its versioned path: `@mix('/js/app.js')` prints `<script src="/js/app.js?id=abc123"></script>`.
 
-Both must be regular files of UTF-8 text: a `hot` file of at most 64 KiB and a manifest of at most 4 MiB. A manifest that isn't JSON has no entries. Without a manifest the render fails. A missing entry returns the path when `app.debug` is off and fails the render when it is on.
+Both must be regular files: the `hot` file UTF-8 text of at most 64 KiB, and the manifest at most 4 MiB, with no entries unless it is UTF-8 JSON. Without a manifest the render fails. A missing entry returns the path when `app.debug` is off and fails the render when it is on.
 
 ## Check templates
 

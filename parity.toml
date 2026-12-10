@@ -24,7 +24,7 @@ command = "conformance/generate.sh"
 outputs = ["conformance/fixtures"]
 
 [fixtures]
-count = 224
+count = 225
 source = "self"
 
 [parity]
@@ -197,12 +197,13 @@ id = "directive.window"
 upstream = "@window('name', ['key' => 'value'])"
 status = "diverged"
 core = true
-reason = "Every value is written as JSON, where PHP prints a string or a boolean unquoted; a map with several entries works, where PHP fails to parse it; and `<` and `>` are escaped so a value cannot close the script element."
+reason = "Every value is written as JSON, where PHP prints a string or a boolean unquoted; a map with several entries works, where PHP fails to parse it; `<` and `>` are escaped so a value cannot close the script element; and an object with a `__proto__` key goes through JSON.parse, so the key stays an own property."
 tests = [
   "crates/oxblade-directives/tests/conformance.rs::html_directives_match_php",
   "conformance/cases/html.json#window-array",
   "conformance/cases/html.json#window-two-elements",
   "conformance/cases/html.json#window-angle-brackets",
+  "conformance/cases/html.json#window-proto-key",
 ]
 
 [[ability]]
@@ -453,11 +454,13 @@ tests = [
 
 [[ability]]
 id = "directive.in-echo"
-upstream = "a directive spelled inside an echo or in the arguments of another directive"
+upstream = "a directive spelled inside an echo, in the arguments of another directive or in the attributes of a component tag"
 status = "diverged"
-reason = "Blade compiles the directive it finds there: {{ \"@haserror('email')\" }} prints the PHP source it compiled the directive to, and with single quotes around it Blade leaves every directive after it as text. Here the text prints as written and the directives after it are compiled."
+reason = "Blade compiles the directive it finds there: {{ \"@haserror('email')\" }} prints the PHP source it compiled the directive to, and with single quotes around it Blade leaves every directive after it as text. Here the text prints as written and the directives after it are compiled. The attributes of a component tag are the engine's to read: as in oxblade without this package, a directive spelled there is data, where Blade would compile it."
 tests = [
   "crates/oxblade-directives/src/precompiler.rs::a_spelling_inside_an_echo_or_a_directive_s_arguments_is_never_taken",
+  "crates/oxblade-directives/src/precompiler.rs::a_component_tag_s_attributes_are_the_engine_s",
+  "crates/oxblade-directives/tests/components.rs::a_directive_inside_a_component_tag_s_attributes_is_data",
   "crates/oxblade-directives/tests/conformance.rs::routes_match_php",
   "conformance/cases/routes.json#haserror-inside-an-echo",
   "conformance/cases/routes.json#haserror-in-echo-then-compiled",

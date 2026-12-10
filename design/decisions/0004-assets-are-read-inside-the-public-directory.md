@@ -12,17 +12,18 @@ is code, but a typo or a copied snippet should not print a file from outside the
 
 ## Decision
 
-1. `@inline` accepts a path of plain names only. The target must resolve, through symbolic links,
-   under the resolved public directory; on Linux the open handle is checked again through
-   `/proc/self/fd`. The file must be a regular UTF-8 file of at most 32 MiB with an `.html`, `.css`
-   or `.js` extension. It is opened without waiting on Unix, so a FIFO swapped in between the
+1. `@inline` accepts a path of plain names only. Nothing is opened before the target resolves,
+   through symbolic links, under the resolved public directory; the file is read by that
+   resolved name, which must have an `.html`, `.css` or `.js` extension too, and on Linux the
+   open handle is checked again through `/proc/self/fd`. The file must be a regular UTF-8 file
+   of at most 32 MiB. It is opened without waiting on Unix, so a FIFO swapped in between the
    check and the open cannot block the render.
 2. Its comment names the path with a leading slash and percent-encoded, without PHP's quotes.
 3. `@mix` follows Laravel 13.45's `Mix` class exactly, for a directory of plain names only: `hot`
    wins over the manifest, `app.mix_url` prefixes the result, a missing entry is the path itself
-   unless `app.debug` is on, and text that isn't JSON leaves no entry. A symbolic link inside the
-   public directory is followed, as a web server follows it; `hot` must be a regular UTF-8 file
-   of at most 64 KiB and the manifest of at most 4 MiB.
+   unless `app.debug` is on, and text that isn't UTF-8 JSON leaves no entry. A symbolic link inside
+   the public directory is followed, as a web server follows it; `hot` must be a regular UTF-8
+   file of at most 64 KiB and the manifest a regular file of at most 4 MiB.
 4. `Assets` holds the public directory and the Mix settings; the provider fills the directory and
    `app.debug` in from the application.
 

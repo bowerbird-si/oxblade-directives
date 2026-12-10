@@ -40,7 +40,12 @@ pub fn register_with<L: Loader>(
     assets: &Assets,
 ) -> Result<EnvironmentBuilder<L>> {
     let assets = Arc::new(assets.clone());
-    let blade = blade.precompiler(precompiler::rewrite);
+    let blade = blade.precompiler_with_context(|source, context| {
+        // The tags of a registered namespace are component tags, whose attributes the engine
+        // reads itself.
+        let namespaces: Vec<&str> = context.tag_namespaces().keys().map(String::as_str).collect();
+        precompiler::rewrite(source, &namespaces)
+    });
     let blade = conditions::register(blade)?;
     let blade = routes::register(blade)?;
     let blade = errors::register(blade);
@@ -289,8 +294,20 @@ fn window(args: &[Value<'_>]) -> Result<String> {
     // PHP's `json_encode` flags plus `JSON_HEX_TAG`: a value can't close the `<script>` element.
     let encoded = json(value, Some(JsonFlags::HEX_TAG), None)
         .map_err(|error| fault(format!("@window cannot encode its value: {error}")))?;
-    Ok(format!("<script>\nwindow.{name} = {encoded};\n</script>"))
+    // JavaScript reads a `__proto__` key of an object literal as the object's prototype, not as
+    // one of its properties. Parsed from JSON text, the key stays what the data has: a property.
+    let literal = if encoded.contains(PROTO_KEY) {
+        let text = serde_json::to_string(&encoded)
+            .map_err(|error| fault(format!("@window cannot encode its value: {error}")))?;
+        format!("JSON.parse({text})")
+    } else {
+        encoded
+    };
+    Ok(format!("<script>\nwindow.{name} = {literal};\n</script>"))
 }
+
+/// The JSON spelling of the key JavaScript reads as an object literal's prototype.
+const PROTO_KEY: &str = "\"__proto__\"";
 
 /// Whether a value can be the left side of `window.NAME = …`: a JavaScript identifier.
 pub(crate) fn window_name(name: &str) -> bool {

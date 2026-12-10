@@ -45,7 +45,7 @@ pub use laravel::BladeDirectivesServiceProvider;
 pub mod __private {
     /// Rewrites a template's source the way [`crate::register`] makes an environment do.
     pub fn precompile(source: &str) -> String {
-        crate::precompiler::rewrite(source)
+        crate::precompiler::rewrite(source, &[])
     }
 
     /// PHP's `fnmatch()`.

@@ -42,14 +42,14 @@ This document describes the security boundaries, threats, and mitigations for `o
 ### T3. Reading outside the public directory with `@mix`
 
 - **Risk:** Laravel reads the manifest from whatever directory the second argument names, `../config` included, and a `hot` file there decides the host every asset loads from.
-- **Mitigation:** the directory may hold plain names only, so only `mix-manifest.json` and `hot` of a directory of the public directory are read. A symbolic link inside the public directory is followed, as the web server that serves the directory follows it; what it reaches is published by the same server anyway. Each file must be a regular UTF-8 file: the `hot` file of at most 64 KiB and the manifest of at most 4 MiB. Only a URL comes out, escaped into the attribute. Checked by `mix_reads_manifests_inside_the_public_directory_only`, `mix_reads_small_regular_files_and_follows_links` and the `mix` and `mix_files` fuzz targets.
+- **Mitigation:** the directory may hold plain names only, so only `mix-manifest.json` and `hot` of a directory of the public directory are read. A symbolic link inside the public directory is followed, as the web server that serves the directory follows it; what it reaches is published by the same server anyway. Both must be regular files: the `hot` file UTF-8 text of at most 64 KiB, the manifest of at most 4 MiB and with no entries unless it is UTF-8 JSON. Only a URL comes out, escaped into the attribute. Checked by `mix_reads_manifests_inside_the_public_directory_only`, `mix_reads_small_regular_files_and_follows_links` and the `mix` and `mix_files` fuzz targets.
 
 ### T4. Denial of service
 
 - **Risk:** a route pattern or a field pattern with many wildcards makes a backtracking matcher take exponential time; a directive that prints unbounded output exhausts the render budget.
 - **Mitigation:**
-  - `fnmatch()` and `Str::is()` are matched in one pass over the text, with each `*` taking one more character when the rest fails; `many_stars_stay_linear` checks 200 stars against 2,000 characters.
-  - The precompiler scans the source once and searches for each directive's spelling only from the previous replacement onwards.
+  - `fnmatch()` and `Str::is()` never backtrack into exponential time: each `*` takes one more byte of text when the rest of the pattern fails after it. Time is at most pattern length × text length, and both are short and trusted: the pattern comes from the template, the name from the application's routes. `many_stars_stay_linear` checks 200 stars against 2,000 characters.
+  - The precompiler scans the source once and searches for each directive's spelling only from the previous replacement onwards. An expression whose closer never comes is not scanned at all; one whose only closer sits behind an unclosed quote is scanned to the end, once per such opener: templates are trusted and small.
   - `@dataAttributes` prints at most 1,000 attributes, `@haserror` reads a bag of at most 10,000 fields, `@inline` reads at most 32 MiB, and `@mix` a manifest of at most 4 MiB and a `hot` file of at most 64 KiB.
   - The directives write through the engine's output budget, so a long file or many `@repeat` iterations stop at the environment's limits.
 
@@ -57,10 +57,10 @@ This document describes the security boundaries, threats, and mitigations for `o
 
 - **Risk:** the precompiler rewrites directives before the engine lexes the template. A rewrite inside an echo's expression or inside another directive's arguments would turn text into a directive; a lost marker would let a rewrite enter a verbatim block; a directive moved to where a letter precedes it would silently print as text.
 - **Mitigation:**
-  - The scanner skips the expression of every echo and the arguments of every directive, and never takes a spelling from there.
+  - The scanner skips the expression of every echo, the arguments of every directive and the whole of a component tag, whose attributes the engine reads itself, and never takes a spelling from there.
   - The masked markers of verbatim and raw blocks (`\0oxblade:N\0`) are never rewritten.
   - A directive that Blade replaces where a letter precedes it gets an empty echo in front (`{{ '' }}`), which the engine accepts anywhere and prints as nothing; the directive Blade leaves as text gets a second `@`.
-  - Rewrites keep the arguments as they were written, so the number of lines never changes.
+  - Rewrites keep the arguments as they were written, so the number of lines never changes; `@endhaserror` drops its expression, as PHP's does, so a line break inside it shifts the lines after it.
   - Checked by the `precompiler` unit tests, the `*-spelling-after-a-letter` conformance cases against PHP itself, and the `precompile` fuzz target.
 
 ### T6. Supply chain and memory safety
@@ -73,7 +73,9 @@ This document describes the security boundaries, threats, and mitigations for `o
 ## 4. Residual risks and non-goals
 
 - `@inline` prints a file the application shipped as it is. Whatever that file contains, including script, is the application's decision. A link swapped in between the path check and the open is caught on Linux only; elsewhere the path check is all there is.
-- The paths of `@style`, `@script` and `@mix` are escaped, not checked: an application that lets a user choose them must check the scheme itself.
+- The paths of `@style`, `@script` and `@mix` are escaped, not checked: an application that lets a user choose them must check the origin itself, since the scheme alone lets a script load from any HTTPS host.
 - A `@window` value is in the page source for everyone who can load the page.
 - `@haserror` reads the engine's own `errors` object through its `first()`, `any()` and `all()` methods when the view shares no error data. That object doesn't list its fields, so a field name with `*` then matches nothing.
 - `@mix` follows symbolic links inside the public directory, as a web server does: a link that leaves the directory makes `@mix` read a manifest or a `hot` file from outside it. Only a URL comes out, escaped.
+- `@window` and `@dataAttributes` build their output in memory before the engine's budget sees it, in proportion to the value: a request-sized value costs a few copies of itself. Byte limits before the copy are planned for v0.1.1.
+- `@haserror` looks each field of a bag up by walking its fields, so a template that asks for very many fields of a very large bag does keys × fields comparisons; both come from the template and the application.

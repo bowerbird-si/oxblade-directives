@@ -47,6 +47,7 @@ const DIFFERENCES: &[(&str, &str)] = &[
     ("window-escaping", "`@window`"),
     ("window-json", "`@window`"),
     ("window-parser", "`@window`"),
+    ("window-proto", "`__proto__` stays an own property"),
 ];
 
 const ROOT: &str = env!("CARGO_MANIFEST_DIR");

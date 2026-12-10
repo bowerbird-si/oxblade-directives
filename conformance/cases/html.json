@@ -41,6 +41,7 @@
     { "id": "window-two-elements", "php": "A\n@window('test', ['foo' => 'bar', 'n' => 1])\nB", "rust": "A\n@window('test', {foo: 'bar', n: 1})\nB", "data": {}, "rust_out": "A\n<script>\nwindow.test = {\"foo\":\"bar\",\"n\":1};\n</script>\nB", "difference": "window-parser" },
     { "id": "window-angle-brackets", "php": "A\n@window('test', ['html' => '<b>x</b>'])\nB", "rust": "A\n@window('test', {html: '<b>x</b>'})\nB", "data": {}, "rust_out": "A\n<script>\nwindow.test = {\"html\":\"\\u003Cb\\u003Ex\\u003C\\/b\\u003E\"};\n</script>\nB", "difference": "window-escaping" },
     { "id": "window-quotes-and-slashes", "php": "A\n@window('test', ['u' => \"it's \\\"x\\\" https://x/y é\"])\nB", "rust": "A\n@window('test', {u: \"it's \\\"x\\\" https://x/y é\"})\nB", "data": {} },
+    { "id": "window-proto-key", "php": "A\n@window('test', $settings)\nB", "rust": "A\n@window('test', settings)\nB", "data": { "settings": { "__proto__": { "admin": true } } }, "rust_out": "A\n<script>\nwindow.test = JSON.parse(\"{\\\"__proto__\\\":{\\\"admin\\\":true}}\");\n</script>\nB", "difference": "window-proto" },
 
     { "id": "inline-js", "php": "A\n@inline('/js/app.js')\nB", "rust": "A\n@inline('/js/app.js')\nB", "data": {}, "rust_out": "A\n<script>\n/* /js/app.js */\nconsole.log(\"app\");\n</script>\nB", "difference": "inline-comment" },
     { "id": "inline-css", "php": "A\n@inline('/css/app.css')\nB", "rust": "A\n@inline('/css/app.css')\nB", "data": {}, "rust_out": "A\n<style>\n/* /css/app.css */\nbody{color:red}\n</style>\nB", "difference": "inline-comment" },

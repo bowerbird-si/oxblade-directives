@@ -18,7 +18,7 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
   public directory and `app.debug` from it (feature `laravel`).
 - `Assets` holds the public directory and Laravel's `app.mix_url` and `app.mix_hot_proxy_url`.
 - `istrue`, `isfalse`, `isnull`, `isnotnull`, `typeof`, `routeis` and `routeisnot` as functions for any expression.
-- 224 conformance cases whose fixtures Laravel 13.45.0 with the PHP package generates.
+- 225 conformance cases whose fixtures Laravel 13.45.0 with the PHP package generates.
 - Docs: getting started, the directives, a cookbook, migrating from PHP, troubleshooting and security.
 
 ### Differences from the PHP package
@@ -33,7 +33,9 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 - Arguments are evaluated, a missing binding is an error, and `@repeat` nests and scopes `iteration`.
 - `@count` takes any variable and counts maps too; the tag `@mix` prints follows the entry, not
   how its argument ends.
-- A directive spelled inside an echo or in another directive's arguments is text, where Blade
-  compiled it.
+- A directive spelled inside an echo, in another directive's arguments or in a component tag's
+  attributes is text, where Blade compiled the first two.
+- An object with a `__proto__` key passed to `@window` is written through `JSON.parse`, so the
+  key stays an own property instead of becoming the object's prototype.
 - `@style` replaces oxblade's conditional `style` attribute; `@pushonce('stack:group')` takes both
   parts in one argument.

@@ -235,6 +235,10 @@
             "html": "A\n<script>\nwindow.test = {\"u\":\"it's \\\"x\\\" https:\\/\\/x\\/y \\u00e9\"};\n</script>\nB"
         },
         {
+            "id": "window-proto-key",
+            "html": "A\n<script>\nwindow.test = {\"__proto__\":{\"admin\":true}};\n</script>\nB"
+        },
+        {
             "id": "inline-js",
             "html": "A\n<script>\n/* '/js/app.js' */\nconsole.log(\"app\");\n</script>\nB"
         },

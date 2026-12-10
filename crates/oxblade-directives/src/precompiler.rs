@@ -24,15 +24,17 @@
 //! spelling that follows a letter can stand in for the directive found later, which stays as
 //! text. This scanner picks the same occurrence and escapes the one it found, as the engine does
 //! for its own directives. What the engine never treats as a directive is left alone: the
-//! expression of an echo, an escaped `@@name(…)`, and the arguments of another directive. An echo
-//! or a directive whose parentheses never close doesn't stop the directives after it.
+//! expression of an echo, an escaped `@@name(…)`, the arguments of another directive, and a
+//! component tag, whose attributes the engine reads itself. An echo or a directive whose
+//! parentheses never close doesn't stop the directives after it.
 
 /// The namespace of the directive and helper names this package generates.
 pub(crate) const INTERNAL: &str = "directives::";
 
-/// Rewrites every directive form that needs it. Sources without them are returned unchanged.
-pub(crate) fn rewrite(source: &str) -> String {
-    let (statements, skipped) = scan(source);
+/// Rewrites every directive form that needs it, in a template of an environment whose tag
+/// namespaces are `namespaces`. Sources without them are returned unchanged.
+pub(crate) fn rewrite(source: &str, namespaces: &[&str]) -> String {
+    let (statements, skipped) = scan(source, namespaces);
     // A change to the source: `at..end` gives way to `text`, or `text` goes in before `at`.
     let mut edits: Vec<(usize, usize, bool, String)> = Vec::new();
     // The skipped range the search has reached: the ranges are in order, and so are the places.
@@ -210,23 +212,45 @@ struct Statement<'s> {
 /// Every directive of a template with the position of its `@`.
 type Statements<'s> = Vec<(usize, Statement<'s>)>;
 
-/// Where the engine looks for no directive: each echo's expression and each directive's
-/// arguments.
+/// Where the engine looks for no directive: each echo's expression, each directive's arguments
+/// and each component tag.
 type Skipped = Vec<(usize, usize)>;
 
 /// Finds every directive in `source`, with the position of its `@`, and the places where the
-/// engine looks for none: the expression of a closed echo and the closed arguments of a
-/// directive.
-fn scan(source: &str) -> (Statements<'_>, Skipped) {
+/// engine looks for none: the expression of a closed echo, the closed arguments of a directive
+/// and the whole of a component tag.
+fn scan<'s>(source: &'s str, namespaces: &[&str]) -> (Statements<'s>, Skipped) {
     let bytes = source.as_bytes();
     let mut statements = Vec::new();
     let mut skipped = Vec::new();
     let mut at = 0;
+    // The last place of each closer: an expression whose closer never comes after it is left
+    // alone at once, instead of being scanned to the end of the source for every opener.
+    let last = |close: &[u8]| bytes.windows(close.len()).rposition(|window| window == close);
+    let (last_braces, last_triple, last_raw) = (last(b"}}"), last(b"}}}"), last(b"!!}"));
+    let last_paren = last(b")");
     while at < bytes.len() {
+        if bytes[at] == b'<'
+            && let Some(end) = component_tag_end(bytes, at, namespaces)
+        {
+            skipped.push((at, end));
+            at = end;
+            continue;
+        }
         if bytes[at] == b'{' {
             if let Some((open, close)) = echo_delimiters(&bytes[at..]) {
+                let last_close = if close[0] == b'!' {
+                    last_raw
+                } else if close.len() == 3 {
+                    last_triple
+                } else {
+                    last_braces
+                };
                 // An echo whose expression never closes is text, as Blade leaves it.
-                if let Some(end) = scan_expression(bytes, at + open, close) {
+                let closed = last_close
+                    .filter(|last| *last >= at + open)
+                    .and_then(|_| scan_expression(bytes, at + open, close));
+                if let Some(end) = closed {
                     let end = end + close.len();
                     skipped.push((at, end));
                     at = end;
@@ -251,20 +275,22 @@ fn scan(source: &str) -> (Statements<'_>, Skipped) {
         }
         let args_at = skip_horizontal(bytes, name_end);
         let mut unclosed = false;
-        let (args, end) = if bytes.get(args_at) == Some(&b'(') {
+        let paren = bytes.get(args_at) == Some(&b'(');
+        let (args, end) = if paren && last_paren.is_some_and(|last| last > args_at) {
             match scan_expression(bytes, args_at + 1, b")") {
                 Some(close) => {
                     skipped.push((args_at, close + 1));
                     (Some(&source[args_at + 1..close]), close + 1)
                 }
-                // The engine reports a directive whose arguments never close.
                 None => {
                     unclosed = true;
                     (None, args_at)
                 }
             }
         } else {
-            (None, name_end)
+            // Without a `)` after it, the engine reports a directive whose arguments never close.
+            unclosed = paren;
+            (None, if paren { args_at } else { name_end })
         };
         statements.push((
             at,
@@ -292,6 +318,187 @@ fn echo_delimiters(bytes: &[u8]) -> Option<(usize, &'static [u8])> {
     } else {
         None
     }
+}
+
+/// The position after a component tag that starts at `at`, or `None` when the engine treats
+/// what starts there as text, where it compiles directives as anywhere else. Mirrors the
+/// engine's lexer: the name is `x-…`, `x:…` or that of a registered tag namespace, and the
+/// attributes must have the shape it accepts.
+fn component_tag_end(bytes: &[u8], at: usize, namespaces: &[&str]) -> Option<usize> {
+    let after = at + 1;
+    let closing = bytes.get(after) == Some(&b'/');
+    let name_at = after + usize::from(closing);
+    let rest = bytes.get(name_at..)?;
+    let name_start = if rest.starts_with(b"x-") || rest.starts_with(b"x:") {
+        name_at + 2
+    } else {
+        if namespaces.is_empty() || !rest.first().is_some_and(u8::is_ascii_alphabetic) {
+            return None;
+        }
+        let end = take_while(bytes, name_at, |byte| word(byte) || matches!(byte, b'-' | b'.'));
+        if bytes.get(end) != Some(&b':') {
+            return None;
+        }
+        let namespace = std::str::from_utf8(&bytes[name_at..end]).ok()?;
+        if !namespaces.contains(&namespace) {
+            return None;
+        }
+        end + 1
+    };
+    let name_end = take_while(bytes, name_start, component_name_byte);
+    if name_start == name_end
+        || !bytes
+            .get(name_end)
+            .is_some_and(|byte| byte.is_ascii_whitespace() || matches!(byte, b'/' | b'>'))
+    {
+        return None;
+    }
+    let end_at = tag_end(bytes, name_end)?;
+    let self_closing = !closing && bytes.get(end_at.wrapping_sub(1)) == Some(&b'/');
+    let attributes = &bytes[name_end..end_at - usize::from(self_closing)];
+    let well_formed = if closing {
+        attributes.iter().all(u8::is_ascii_whitespace)
+    } else {
+        tag_shape(attributes)
+    };
+    well_formed.then_some(end_at + 1)
+}
+
+/// The position of the `>` that ends the tag whose attributes start at `at`, or `None` when
+/// a quote, an echo or an argument list in it is never closed, or another `<` comes first.
+fn tag_end(bytes: &[u8], mut at: usize) -> Option<usize> {
+    while let Some(&next) = bytes.get(at) {
+        if let Some((open, close)) = echo_delimiters(&bytes[at..]) {
+            at = scan_expression(bytes, at + open, close)? + close.len();
+            continue;
+        }
+        if next == b'@' {
+            let name_at = at + 1;
+            let name_end = word_end(bytes, name_at);
+            let name = &bytes[name_at..name_end];
+            if name.eq_ignore_ascii_case(b"class") || name.eq_ignore_ascii_case(b"style") {
+                let args_at = skip_horizontal(bytes, name_end);
+                if bytes.get(args_at) == Some(&b'(') {
+                    at = scan_expression(bytes, args_at + 1, b")")? + 1;
+                    continue;
+                }
+            }
+        }
+        match next {
+            b'>' => return Some(at),
+            b'<' => return None,
+            b'\'' | b'"' => at = tag_quote_end(bytes, at)?,
+            b'(' => at = scan_expression(bytes, at + 1, b")")?,
+            _ => {}
+        }
+        at += 1;
+    }
+    None
+}
+
+/// The position of the quote that closes the quoted attribute value that starts at `at`, or
+/// `None` when an echo in it or the quote itself is never closed.
+fn tag_quote_end(bytes: &[u8], at: usize) -> Option<usize> {
+    let quote = bytes[at];
+    let mut at = at + 1;
+    while let Some(&next) = bytes.get(at) {
+        if next == quote {
+            return Some(at);
+        }
+        if let Some((open, close)) = echo_delimiters(&bytes[at..]) {
+            at = scan_expression(bytes, at + open, close)? + close.len();
+        } else {
+            at += 1;
+        }
+    }
+    None
+}
+
+/// Whether the attributes of a component tag have the shape the engine accepts: names with
+/// optional values, echoes between them, and `@class(…)` or `@style(…)`.
+fn tag_shape(mut source: &[u8]) -> bool {
+    while !source.is_empty() {
+        if !source[0].is_ascii_whitespace() {
+            return false;
+        }
+        source = trim_start(source);
+        if source.is_empty() {
+            return true;
+        }
+        if let Some((open, close)) = echo_delimiters(source) {
+            let Some(end) = scan_expression(source, open, close) else {
+                return false;
+            };
+            source = &source[end + close.len()..];
+            continue;
+        }
+        if let Some(name) = source.strip_prefix(b":$") {
+            let length = name.iter().take_while(|&&byte| word(byte)).count();
+            if length == 0 {
+                return false;
+            }
+            source = &name[length..];
+            continue;
+        }
+        let length = source
+            .iter()
+            .take_while(|&&byte| word(byte) || matches!(byte, b'-' | b':' | b'.' | b'@' | b'%'))
+            .count();
+        if length == 0 {
+            return false;
+        }
+        let (name, rest) = source.split_at(length);
+        let tail = trim_start(rest);
+        if (name.eq_ignore_ascii_case(b"@class") || name.eq_ignore_ascii_case(b"@style"))
+            && tail.starts_with(b"(")
+        {
+            let Some(end) = scan_expression(tail, 1, b")") else {
+                return false;
+            };
+            source = &tail[end + 1..];
+        } else if let Some(value) = tail.strip_prefix(b"=") {
+            let value = trim_start(value);
+            let length = match value.first() {
+                Some(b'\'' | b'"') => {
+                    let Some(end) = tag_quote_end(value, 0) else {
+                        return false;
+                    };
+                    end + 1
+                }
+                _ => value
+                    .iter()
+                    .take_while(|&&byte| {
+                        !byte.is_ascii_whitespace() && !matches!(byte, b'\'' | b'"' | b'=' | b'<' | b'>')
+                    })
+                    .count(),
+            };
+            if length == 0 {
+                return false;
+            }
+            source = &value[length..];
+        } else {
+            source = rest;
+        }
+    }
+    true
+}
+
+/// The position after the whitespace that starts at `at`.
+fn trim_start(bytes: &[u8]) -> &[u8] {
+    &bytes[bytes.iter().take_while(|byte| byte.is_ascii_whitespace()).count()..]
+}
+
+/// The position of the first byte at or after `at` that `test` rejects.
+fn take_while(bytes: &[u8], mut at: usize, test: impl Fn(u8) -> bool) -> usize {
+    while bytes.get(at).is_some_and(|&byte| test(byte)) {
+        at += 1;
+    }
+    at
+}
+
+/// A byte of a component's name after its prefix.
+fn component_name_byte(byte: u8) -> bool {
+    word(byte) || matches!(byte, b'-' | b'.' | b':')
 }
 
 /// The position of `close` that ends the expression starting at `at`, or `None` when a quote, a
@@ -412,8 +619,10 @@ fn quoted_end(bytes: &[u8], at: usize) -> Option<usize> {
     None
 }
 
+/// The position where the `//` comment that starts at `at` ends: at a line break, as the
+/// engine ends it.
 fn line_comment_end(bytes: &[u8], mut at: usize) -> usize {
-    while at < bytes.len() && bytes[at] != b'\n' {
+    while at < bytes.len() && !matches!(bytes[at], b'\r' | b'\n') {
         at += 1;
     }
     at
@@ -438,7 +647,12 @@ fn php_trim(text: &str) -> &str {
 
 #[cfg(test)]
 mod tests {
-    use super::rewrite;
+    use super::rewrite as rewrite_in;
+
+    /// Rewrites a template of an environment without tag namespaces.
+    fn rewrite(source: &str) -> String {
+        rewrite_in(source, &[])
+    }
 
     /// What `@haserror('email')` becomes.
     const IF_EMAIL: &str = "@if (directives::has_error(errors ?? None, form_errors ?? None, ['email']))";
@@ -633,6 +847,39 @@ mod tests {
     }
 
     #[test]
+    fn a_component_tag_s_attributes_are_the_engine_s() {
+        // The engine compiles no directive inside a component tag, so a rewrite leaves it.
+        same("<x-card :title=\"'@endhaserror'\" />");
+        same("<x-card title=\"@haserror('a')\" />");
+        same("<x-ui-card :title=\"'a' + '@istrue(a, b)'\" />");
+        same("<x-ui-card title=\"a>b\" :t=\"'@endhaserror'\" />");
+        same("<x-ui-card :title=\"'{{ x }}'\" @class=\"@haserror('a')\" />");
+        // A tag of a registered namespace is a component tag too.
+        assert_eq!(
+            rewrite_in(
+                "<wire:button :label=\"'@endhaserror'\" /> @endhaserror",
+                &["wire"]
+            ),
+            "<wire:button :label=\"'@endhaserror'\" /> @endif"
+        );
+        // Without the namespace the engine reads the tag as text, and compiles what is inside.
+        assert_eq!(
+            rewrite_in("<wire:button :label=\"'@endhaserror'\" />", &[]),
+            "<wire:button :label=\"'@endif'\" />"
+        );
+        // So it does for a tag whose attributes it can't read, and for an ordinary element, as
+        // Blade does.
+        assert_eq!(
+            rewrite("<x-card =@haserror('a')>"),
+            "<x-card =@if (directives::has_error(errors ?? None, form_errors ?? None, ['a']))>"
+        );
+        assert_eq!(
+            rewrite("<div class=\"@haserror('a')\"></div>"),
+            "<div class=\"@if (directives::has_error(errors ?? None, form_errors ?? None, ['a']))\"></div>"
+        );
+    }
+
+    #[test]
     fn a_rewrite_keeps_its_neighbours_and_its_line() {
         assert_eq!(
             rewrite("@istrue($v, 'x')tail\n@endistrue"),
@@ -737,5 +984,25 @@ mod tests {
             started.elapsed(),
             4_000
         );
+    }
+
+    #[test]
+    fn many_unclosed_openers_are_not_scanned_to_the_end_one_by_one() {
+        // Each of these has no closer at all, so no opener is scanned further than itself.
+        for source in [
+            "@istrue(".repeat(8_000),
+            "{{".repeat(8_000),
+            "@haserror('".repeat(8_000),
+        ] {
+            let started = std::time::Instant::now();
+            let rewritten = rewrite_in(&source, &[]);
+            assert!(
+                started.elapsed() < std::time::Duration::from_millis(500),
+                "{:?} for 8,000 openers of {:?}",
+                started.elapsed(),
+                &source[..source.len().min(12)]
+            );
+            assert_eq!(rewritten, source);
+        }
     }
 }

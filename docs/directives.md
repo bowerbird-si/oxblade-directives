@@ -151,7 +151,7 @@ The path may be an expression. The file must be UTF-8 text inside the public dir
 
 ### `@window`
 
-`@window` assigns a value to a global variable in a `<script>` element. The value is JSON, with `<` and `>` escaped so it cannot end the script element; the name must be a JavaScript identifier.
+`@window` assigns a value to a global variable in a `<script>` element. The value is JSON, with `<` and `>` escaped so it cannot end the script element; the name must be a JavaScript identifier. An object with a `__proto__` key is written through `JSON.parse`, so the key stays an own property of the object.
 
 ```blade
 @window('settings', {locale: locale, user: user.id})

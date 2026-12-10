@@ -231,20 +231,29 @@ pub(crate) fn inline_from(public: &Path, path: &str) -> Result<String> {
             public.display()
         ))
     })?;
-    if let Ok(resolved) = fs::canonicalize(&target)
-        && !resolved.starts_with(&root)
-    {
+    // Nothing is opened before the path is resolved and found inside the public directory;
+    // the file is read by its resolved name.
+    let resolved = fs::canonicalize(&target).map_err(|_| reject("cannot read the file"))?;
+    if !resolved.starts_with(&root) {
         return Err(outside());
     }
+    // A link inside the public directory is followed, and the file it leads to must have the
+    // extension too.
+    if !matches!(
+        resolved.extension().and_then(|extension| extension.to_str()),
+        Some("html" | "css" | "js")
+    ) {
+        return Err(reject("supports .html, .css and .js files only"));
+    }
     // Opening a FIFO or a device waits for a peer, so the type is checked before the open too.
-    if !fs::metadata(&target)
+    if !fs::metadata(&resolved)
         .map_err(|_| reject("cannot read the file"))?
         .file_type()
         .is_file()
     {
         return Err(reject("reads regular files only"));
     }
-    let file = open_regular(&target).map_err(|_| reject("cannot read the file"))?;
+    let file = open_regular(&resolved).map_err(|_| reject("cannot read the file"))?;
     let metadata = file.metadata().map_err(|_| reject("cannot read the file"))?;
     if !metadata.file_type().is_file() {
         return Err(reject("reads regular files only"));
@@ -642,6 +651,12 @@ mod tests {
             assert_eq!(
                 message("/link.js"),
                 "@inline reads files inside the public directory only: /link.js"
+            );
+            // A link to a file of another extension, inside the public directory, is refused too.
+            std::os::unix::fs::symlink(dir.path().join("readme.txt"), dir.path().join("preview.js")).unwrap();
+            assert_eq!(
+                message("/preview.js"),
+                "@inline supports .html, .css and .js files only: /preview.js"
             );
             std::os::unix::fs::symlink(outside.path(), dir.path().join("linked")).unwrap();
             assert_eq!(
