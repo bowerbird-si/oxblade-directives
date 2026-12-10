@@ -3,7 +3,7 @@
 
 tagline = "Handy extra Blade directives for oxblade: @istrue, @routeis, @mix, @pushonce, @fa and more."
 lead = "A Rust port of appstract/laravel-blade-directives for oxblade and Laravel for Rust: the same 46 directive names and the same output, with Rust expressions in place of PHP's. Output is checked against 204 fixtures that PHP itself generates, and every deliberate difference is documented."
-install = "cargo add oxblade-directives --git https://github.com/bowerbird-si/oxblade-directives"
+install = "cargo add oxblade-directives"
 
 [[feature]]
 title = "The PHP package's directives"

@@ -6,10 +6,8 @@ Add the crate:
 
 ```toml
 [dependencies]
-oxblade-directives = { git = "https://github.com/bowerbird-si/oxblade-directives" }
+oxblade-directives = "0.1"
 ```
-
-Until the first release the crate installs from Git.
 
 ## Directives on their own
 
@@ -38,7 +36,7 @@ Enable the `laravel` feature and add the package's provider next to the Blade pr
 
 ```toml
 [dependencies]
-oxblade-directives = { git = "https://github.com/bowerbird-si/oxblade-directives", features = ["laravel"] }
+oxblade-directives = { version = "0.1", features = ["laravel"] }
 ```
 
 ```rust

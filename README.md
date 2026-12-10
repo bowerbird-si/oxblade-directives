@@ -1,7 +1,7 @@
 # oxblade-directives
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/oxblade-directives/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/oxblade-directives/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://github.com/bowerbird-si/oxblade-directives/blob/main/docs/index.md) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20225%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/oxblade-directives/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/oxblade-directives/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![crates.io](https://img.shields.io/crates/v/oxblade-directives?style=flat&logo=rust&label=crates.io)](https://crates.io/crates/oxblade-directives) [![docs.rs](https://img.shields.io/docsrs/oxblade-directives?style=flat&logo=docsdotrs&label=docs.rs)](https://docs.rs/oxblade-directives) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20225%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
 <!-- /kit:badges -->
 
 Rust port of [`appstract/laravel-blade-directives`](https://github.com/appstract/laravel-blade-directives): handy extra Blade directives for oxblade and Laravel for Rust. Community package, not affiliated with Laravel.
@@ -11,14 +11,14 @@ The PHP package's directives, from `@istrue` and `@routeis` to `@mix`, `@pushonc
 expressions where PHP had `$variables`. Register them once and keep using the directives. Output is
 tested against fixtures that PHP itself generates.
 
-**Status:** in development, not released yet. Install it from Git until the first release.
+**Status:** alpha.
 
 ## Quick start
 
 ```toml
 [dependencies]
 oxblade = "0.5"
-oxblade-directives = { git = "https://github.com/bowerbird-si/oxblade-directives" }
+oxblade-directives = "0.1"
 serde_json = "1"
 ```
 
@@ -59,7 +59,7 @@ Blade provider:
 
 ```toml
 [dependencies]
-oxblade-directives = { git = "https://github.com/bowerbird-si/oxblade-directives", features = ["laravel"] }
+oxblade-directives = { version = "0.1", features = ["laravel"] }
 ```
 
 ```rust
