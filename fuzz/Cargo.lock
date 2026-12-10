@@ -359,6 +359,7 @@ dependencies = [
 name = "oxblade-directives"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "oxblade",
  "serde_json",
 ]

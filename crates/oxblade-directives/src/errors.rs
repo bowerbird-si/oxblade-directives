@@ -50,30 +50,36 @@ pub(crate) fn register<L: Loader>(blade: EnvironmentBuilder<L>) -> EnvironmentBu
     )
 }
 
-/// Laravel's `MessageBag::has()` on the default bag: a bag without messages has nothing, a null
-/// first key asks for any message, and otherwise every key needs a first message that isn't the
-/// empty string. A first key that is a list stands for its items, and a key with `*` names the
-/// first field it matches.
+/// Laravel's `MessageBag::has()` on the default bag, with `keys` the directive's arguments: a bag
+/// without messages has nothing, a null first argument asks for any message, and otherwise every
+/// key needs a first message that isn't the empty string. A first argument that is a list is the
+/// whole list of keys, whatever else follows, and a key with `*` names the first field it matches.
 pub(crate) fn has_error<'a>(errors: &Value<'a>, bags: &Value<'a>, keys: &Value<'_>) -> Result<bool> {
+    // The precompiler writes no keys for `@haserror` without an expression. PHP's `isset()`
+    // spares a view that has no error bag at all; `has()` fails without an argument elsewhere.
     if keys.is_null() {
-        // The precompiler writes no list for `@haserror` without an expression: PHP's `has()`
-        // fails then, with an argument count error.
+        if errors.is_null() && bags.is_null() {
+            return Ok(false);
+        }
         return Err(fault(
             "@haserror needs a field, as PHP's has() does: @haserror('email')",
         ));
     }
+    // PHP asks `is_null()` of the first argument before a list of keys takes its place.
+    let first = first_argument(keys);
+    let keys = keys_of(keys);
     let bag = Bag::read(errors, bags)?;
-    if bag.first_of_all()?.is_none() {
-        // `isEmpty()`: a field without messages doesn't make a bag.
+    if bag.is_empty()? {
         return Ok(false);
     }
-    for (index, key) in keys_of(keys).into_iter().enumerate() {
+    if first.is_null() {
+        return bag.any();
+    }
+    for key in keys {
         let has = if !key.is_null() {
             bag.has(&php::strval(&key)?)?
-        } else if index == 0 {
-            return bag.any();
         } else {
-            // `first(null)`: the first message of the bag.
+            // `first(null)`: the first message of the bag, which isn't the empty string.
             bag.first_of_all()?.is_some_and(|message| !message.is_empty())
         };
         if !has {
@@ -132,6 +138,14 @@ impl<'a> Bag<'a> {
         }
     }
 
+    /// `isEmpty()`: no field has a message. A message that is the empty string is a message.
+    fn is_empty(&self) -> Result<bool> {
+        match self {
+            Self::Fields(fields) => Ok(fields.iter().all(|(_, first)| first.is_none())),
+            Self::Object(_) => Ok(!self.any()?),
+        }
+    }
+
     /// `first($key) !== ''`, as `has()` reads it.
     fn has(&self, pattern: &str) -> Result<bool> {
         Ok(match self.first(pattern)? {
@@ -160,11 +174,9 @@ impl<'a> Bag<'a> {
         match self {
             Self::Fields(fields) => Ok(fields.iter().find_map(|(_, first)| first.clone())),
             Self::Object(object) => match call(object, "all", None)? {
-                Value::List(messages) => Ok(messages
-                    .first()
-                    .map(|message| php::strval(message))
-                    .transpose()?
-                    .filter(|message| !message.is_empty())),
+                Value::List(messages) => {
+                    Ok(messages.first().map(|message| php::strval(message)).transpose()?)
+                }
                 _ => Ok(None),
             },
         }
@@ -208,24 +220,26 @@ fn call<'a>(object: &Value<'a>, name: &str, arg: Option<Value<'a>>) -> Result<Va
         .ok_or_else(|| fault(format!("@haserror expects the error bag to have {name}()")))?
 }
 
-/// The keys `has()` reads: the items of a list, with a first item's own items in its place.
+/// The first argument of a list of arguments, or the one argument.
+fn first_argument<'a>(keys: &Value<'a>) -> Value<'a> {
+    match keys {
+        Value::List(items) => items.first().cloned().unwrap_or(Value::Null),
+        Value::Json(Json::Array(items)) => items.first().map(Value::Json).unwrap_or(Value::Null),
+        key => key.clone(),
+    }
+}
+/// The keys `has()` reads: the arguments, or the items of a first argument that is a list.
 fn keys_of<'a>(keys: &Value<'a>) -> Vec<Value<'a>> {
     let items: Vec<Value<'a>> = match keys {
         Value::List(items) => items.clone(),
         Value::Json(Json::Array(items)) => items.iter().map(Value::Json).collect(),
         key => vec![key.clone()],
     };
-    let mut keys = Vec::with_capacity(items.len());
-    for (index, key) in items.iter().enumerate() {
-        match key {
-            Value::List(nested) if index == 0 => keys.extend(nested.iter().cloned()),
-            Value::Json(Json::Array(nested)) if index == 0 => {
-                keys.extend(nested.iter().map(Value::Json));
-            }
-            key => keys.push(key.clone()),
-        }
+    match items.first() {
+        Some(Value::List(nested)) => nested.clone(),
+        Some(Value::Json(Json::Array(nested))) => nested.iter().map(Value::Json).collect(),
+        _ => items,
     }
-    keys
 }
 
 /// The first message of a field, as `(array) $messages` and `Arr::first()` give it.
@@ -284,6 +298,8 @@ mod tests {
 
     #[test]
     fn no_error_bag_is_no_error() {
+        // Without an expression and without any error bag, PHP's `isset()` keeps it false.
+        assert!(!has_error(&Value::Null, &Value::Null, &Value::Null).unwrap());
         assert!(!has_error(&Value::Null, &Value::Null, &Value::Json(&json!([null]))).unwrap());
         assert!(!has_error(&Value::Null, &Value::Null, &Value::Json(&json!(["email"]))).unwrap());
         let scalar = json!(" Bad ");
@@ -311,6 +327,18 @@ mod tests {
         assert!(!in_data(json!({"a.x": [""], "a.y": ["Bad"]}), json!(["a.*"])).unwrap());
         assert!(!in_data(json!({"a.x": []}), json!(["a.*"])).unwrap());
         assert!(in_data(json!({"a.x": [], "b": ["Bad"]}), json!(["a.*"])).unwrap());
+    }
+
+    #[test]
+    fn a_list_is_the_whole_list_of_keys() {
+        let errors = json!({"email": ["Bad"]});
+        // PHP reads `has(['email'], 'missing')` as `has(['email'])`: later arguments are ignored.
+        assert!(in_data(errors.clone(), json!([["email"], "missing"])).unwrap());
+        // A null inside the list is `first(null)`, not `any()`.
+        assert!(!in_data(json!({"email": [""]}), json!([[null]])).unwrap());
+        assert!(in_data(errors, json!([[null]])).unwrap());
+        // The null first argument outside a list is `any()`.
+        assert!(in_data(json!({"email": [""]}), json!([null])).unwrap());
     }
 
     #[test]
@@ -404,6 +432,15 @@ mod tests {
             )
             .unwrap(),
             "A  N "
+        );
+        // A message that is the empty string counts for `any()`.
+        assert_eq!(
+            in_request(
+                &json!({"default": {"email": [""]}}),
+                "A @haserror(None) H @else N @endhaserror"
+            )
+            .unwrap(),
+            "A  H "
         );
         // Without a field, PHP's `has()` fails wherever the view has an error bag.
         for template in ["A @haserror H @endhaserror", "A @haserror() H @endhaserror"] {

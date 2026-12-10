@@ -21,9 +21,17 @@ fuzz_target!(|source: &str| {
         rewritten.matches("\0oxblade:").count() >= source.matches("\0oxblade:").count(),
         "{source:?} became {rewritten:?}"
     );
-    // A rewrite keeps the template's lines. `@pushonce` drops the blanks and NUL bytes around
-    // its argument, as PHP's `trim()` does, and so does `@haserror` when nothing else is left.
-    if !source.contains("@pushonce") && !source.contains("@haserror") {
+    // A rewrite keeps the template's lines and never adds one. `@pushonce` drops the blanks and
+    // NUL bytes around its argument, as PHP's `trim()` does; `@haserror` drops them when nothing
+    // else is left; and `@endhaserror` drops whatever follows its name, as PHP's does.
+    assert!(
+        rewritten.matches('\n').count() <= source.matches('\n').count(),
+        "{source:?} became {rewritten:?}"
+    );
+    if !source.contains("@pushonce")
+        && !source.contains("@haserror")
+        && !source.contains("@endhaserror")
+    {
         assert_eq!(
             rewritten.matches('\n').count(),
             source.matches('\n').count(),
@@ -46,11 +54,13 @@ fuzz_target!(|source: &str| {
         REWRITES.iter().any(|form| rewritten.starts_with(form)),
         "{source:?} became {rewritten:?}"
     );
-    // `@pushonce` splits its argument in two, and `@haserror` whose expression is blanks only
-    // takes its no-expression form, as PHP's `trim()` leaves nothing.
+    // `@pushonce` splits its argument in two, `@haserror` whose expression is blanks only takes
+    // its no-expression form, as PHP's `trim()` leaves nothing, and `@endhaserror` drops its
+    // expression, as PHP's does.
     let blanks = [' ', '\t', '\n', '\r', '\0', '\x0b'];
     if let Some(args) = args
         && name != "pushonce"
+        && name != "endhaserror"
         && (name != "haserror" || !args.trim_matches(blanks).is_empty())
     {
         assert!(rewritten.contains(args), "{source:?} became {rewritten:?}");

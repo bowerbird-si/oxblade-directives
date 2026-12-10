@@ -17,6 +17,8 @@ authors.workspace = true
 [features]
 default = []
 laravel = ["dep:laravel-rust", "dep:oxblade-laravel"]
+# Hooks for the package's own fuzz targets; not part of the public API.
+__private = []
 
 [dependencies]
 laravel-rust = { version = "0.2", default-features = false, optional = true }
@@ -24,8 +26,14 @@ oxblade = "0.5.1"
 oxblade-laravel = { version = "0.5.1", optional = true }
 serde_json = "1"
 
+[target.'cfg(unix)'.dependencies]
+# `@inline` opens a file without waiting for a FIFO's writer.
+libc = "0.2"
+
 [dev-dependencies]
 serde = { version = "1", features = ["derive"] }
+# `preserve_order` keeps the fields of a bag in the order a conformance case lists them.
+serde_json = { version = "1", features = ["preserve_order"] }
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt"] }
 

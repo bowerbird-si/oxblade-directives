@@ -48,7 +48,7 @@
     { "id": "isnull-zero", "php": "A\n@isnull($v)\n y\n@endisnull\nB", "rust": "A\n@isnull(v)\n y\n@endisnull\nB", "data": { "v": 0 } },
     { "id": "isnull-inline-null", "php": "A @isnull($v, 'x')\nB", "rust": "A @isnull(v, 'x')\nB", "data": { "v": null } },
     { "id": "isnull-inline-set", "php": "A @isnull($v, 'x')\nB", "rust": "A @isnull(v, 'x')\nB", "data": { "v": 1 } },
-    { "id": "isnull-undefined", "php": "A\n@isnull($undefined)\n y\n@endisnull\nB", "rust": "A\n@isnull(undefined)\n y\n@endisnull\nB", "data": {}, "rust_error": "undefined variable" },
+    { "id": "isnull-undefined", "php": "A\n@isnull($undefined)\n y\n@endisnull\nB", "rust": "A\n@isnull(undefined)\n y\n@endisnull\nB", "data": {}, "rust_error": "undefined variable", "php_error": "ErrorException" },
 
     { "id": "isnotnull-null", "php": "A\n@isnotnull($v)\n y\n@endisnotnull\nB", "rust": "A\n@isnotnull(v)\n y\n@endisnotnull\nB", "data": { "v": null } },
     { "id": "isnotnull-zero", "php": "A\n@isnotnull($v)\n y\n@endisnotnull\nB", "rust": "A\n@isnotnull(v)\n y\n@endisnotnull\nB", "data": { "v": 0 } },

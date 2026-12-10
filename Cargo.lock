@@ -2337,6 +2337,7 @@ name = "oxblade-directives"
 version = "0.1.0"
 dependencies = [
  "laravel-rust",
+ "libc",
  "oxblade",
  "oxblade-laravel",
  "serde",

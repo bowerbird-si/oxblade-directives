@@ -8,7 +8,7 @@
 // `rust_error` a part of its error, a missing `rust` means PHP has no counterpart. Each of those
 // names a difference from the README's "Differences from PHP" section.
 
-use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
+use std::{path::PathBuf, sync::Arc};
 
 use laravel::{Application, http::Request, testing::MakesHttpRequests, view::view};
 use oxblade::{engine::Environment, error::Error, loader::MemoryLoader};
@@ -33,6 +33,11 @@ const DIFFERENCES: &[(&str, &str)] = &[
     (
         "mix-containment",
         "`@mix` reads its manifest inside the public directory",
+    ),
+    ("mix-tag", "The tag follows the entry"),
+    (
+        "nested-text",
+        "inside an echo or another directive's arguments is text",
     ),
     ("no-classes", "`@instanceof` has no equivalent"),
     ("pushonce-one-argument", "`@pushonce`"),
@@ -60,18 +65,36 @@ struct Case {
     rust: Option<String>,
     #[serde(default)]
     data: Json,
-    #[serde(default)]
-    errors: BTreeMap<String, Vec<String>>,
+    /// Messages per field, in the order the case lists them.
+    #[serde(default, deserialize_with = "messages_per_field")]
+    errors: Vec<(String, Vec<String>)>,
     route: Option<String>,
-    route_name: Option<Option<String>>,
+    route_name: Option<String>,
+    /// The route has no name, which is not the same as a missing `route_name`.
+    #[serde(default)]
+    unnamed: bool,
     #[serde(default)]
     debug: bool,
     #[serde(default)]
     public: Json,
     rust_out: Option<String>,
     rust_error: Option<String>,
+    /// The class of the exception PHP threw, when the port fails too: both must fail alike.
+    php_error: Option<String>,
     difference: Option<String>,
 }
+
+/// The cases with no Rust template, and why nothing here can stand in for them.
+const NO_RUST: &[(&str, &str)] = &[
+    ("conditions/istrue-object", "PHP's truthiness of an object"),
+    ("conditions/typeof-object", "PHP names the class of an object"),
+    ("debug/dump", "oxblade's own `@dump` prints another format"),
+    (
+        "debug/dump-two-values",
+        "oxblade's own `@dump` prints another format",
+    ),
+    ("debug/dd", "oxblade's own `@dd` stops the render"),
+];
 
 #[derive(Deserialize)]
 struct Fixture {
@@ -109,9 +132,67 @@ fn load(group: &str) -> Vec<(Case, Outcome)> {
         .zip(fixture.cases)
         .map(|(case, outcome)| {
             assert_eq!(case.id, outcome.id, "{group}: cases and fixture disagree");
+            well_formed(group, &case, &outcome);
             (case, outcome)
         })
         .collect()
+}
+
+/// Fails unless a case says one thing about the port: its own output or its own error, never
+/// both; a difference wherever it departs from PHP; and, where PHP fails, both exception
+/// classes.
+fn well_formed(group: &str, case: &Case, outcome: &Outcome) {
+    let id = &case.id;
+    assert!(
+        case.rust_out.is_none() || case.rust_error.is_none(),
+        "{group}/{id}: rust_out and rust_error exclude each other"
+    );
+    assert!(
+        case.rust.is_some() || (case.rust_out.is_none() && case.rust_error.is_none()),
+        "{group}/{id}: rust_out and rust_error need a Rust template"
+    );
+    if case.rust_out.is_some() || (case.rust_error.is_some() && outcome.error.is_none()) {
+        assert!(
+            case.difference.is_some(),
+            "{group}/{id}: name the difference from PHP"
+        );
+    }
+    match (&case.php_error, &outcome.error) {
+        // Where PHP fails too, both fail with the same exception.
+        (Some(php_error), Some(error)) => assert_eq!(
+            php_error, error,
+            "{group}/{id}: PHP failed with {error}, not {php_error}"
+        ),
+        (Some(_), None) => panic!("{group}/{id}: PHP rendered: drop php_error"),
+        (None, Some(error)) if case.rust_error.is_some() => {
+            panic!("{group}/{id}: PHP failed with {error}: name that class in php_error")
+        }
+        // PHP fails where the port renders: `rust_out` and the difference say so.
+        (None, Some(_)) => {}
+        (None, None) => {}
+    }
+}
+
+/// Reads a case's `errors` object into its fields in the order it lists them: a wildcard picks
+/// the first field of a bag, so the order reaches the template.
+fn messages_per_field<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Vec<(String, Vec<String>)>, D::Error> {
+    let fields = Json::deserialize(deserializer)?;
+    Ok(fields
+        .as_object()
+        .map(|fields| {
+            fields
+                .iter()
+                .map(|(field, messages)| {
+                    (
+                        field.clone(),
+                        serde_json::from_value(messages.clone()).unwrap_or_default(),
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default())
 }
 
 /// Fails unless the README documents the difference the case names.
@@ -163,6 +244,15 @@ fn write_public(public: &std::path::Path, settings: &Json) -> (Assets, Mix) {
     if let Some(hot) = setting("hot").as_str() {
         std::fs::write(public.join("hot"), format!("{hot}\n")).unwrap();
     }
+    // Laravel caches each manifest by its path for the life of the process, so a case whose
+    // entries are its own reads the manifest of a directory: `manifests` maps one to it.
+    if let Some(manifests) = setting("manifests").as_object() {
+        for (directory, manifest) in manifests {
+            let target = public.join(directory).join("mix-manifest.json");
+            std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+            std::fs::write(target, format!("{}\n", serde_json::to_string(manifest).unwrap())).unwrap();
+        }
+    }
     let text = |name: &str| setting(name).as_str().unwrap_or_default().to_owned();
     let mix = Mix {
         debug: setting("app_debug").as_bool().unwrap_or(false),
@@ -189,6 +279,13 @@ fn render(template: &str, data: &Json, assets: &Assets) -> Result<String, Error>
 /// Compares one case with PHP, under the Laravel adapter when the case has a route.
 async fn compare(group: &str, case: &Case, outcome: &Outcome) {
     let Some(template) = &case.rust else {
+        assert!(
+            NO_RUST
+                .iter()
+                .any(|(id, _)| *id == format!("{group}/{}", case.id)),
+            "{group}/{}: give the case a Rust template, or list it with its reason",
+            case.id
+        );
         documented(group, case);
         return;
     };
@@ -212,7 +309,16 @@ async fn compare(group: &str, case: &Case, outcome: &Outcome) {
                 "{group}/{}: {error} should contain {expected:?}",
                 case.id
             );
-            if outcome.error.is_none() {
+            // Where PHP fails too, both fail with the same exception.
+            if let (Some(php_error), Some(error)) = (&case.php_error, &outcome.error) {
+                assert_eq!(
+                    php_error, error,
+                    "{group}/{}: PHP failed with {error}, not {php_error}",
+                    case.id
+                );
+            }
+            // A difference is documented even where PHP fails as well.
+            if outcome.error.is_none() || case.difference.is_some() {
                 documented(group, case);
             }
         }
@@ -250,6 +356,15 @@ async fn compare(group: &str, case: &Case, outcome: &Outcome) {
     }
 }
 
+/// A case's messages per field, as a JSON object in the order the case lists them.
+fn error_bag(fields: &[(String, Vec<String>)]) -> Json {
+    let mut bag = serde_json::Map::new();
+    for (field, messages) in fields {
+        bag.insert(field.clone(), json!(messages));
+    }
+    Json::Object(bag)
+}
+
 /// The path of the route every case with a route renders through; the template never sees it.
 const ROUTE: &str = "/case";
 
@@ -265,12 +380,17 @@ async fn render_route(case: &Case) -> Result<String, String> {
         case.rust.as_deref().unwrap_or_default(),
     )
     .unwrap();
-    let alias = match &case.route_name {
-        Some(name) => name.clone(),
-        None => Some("webshop.checkout".to_owned()),
+    let alias = if case.unnamed {
+        None
+    } else {
+        Some(
+            case.route_name
+                .clone()
+                .unwrap_or_else(|| "webshop.checkout".to_owned()),
+        )
     };
     let data = Arc::new(case.data.clone());
-    let errors = Arc::new(case.errors.clone());
+    let errors = Arc::new(error_bag(&case.errors));
     let app = Application::configure()
         .for_testing(root.path())
         .with_config(move |config, _| {
@@ -294,8 +414,9 @@ async fn render_route(case: &Case) -> Result<String, String> {
                         if let Some(alias) = alias {
                             share_route_alias(&alias);
                         }
-                        if !errors.is_empty() {
-                            laravel::view::share("errors", json!(errors.as_ref()));
+                        if !errors.as_object().is_some_and(|fields| fields.is_empty()) {
+                            // A wildcard picks the first field in the bag's order.
+                            laravel::view::share("errors", errors.as_ref().clone());
                             // Laravel for Rust shares every bag by name too, under `form_errors`.
                             laravel::view::share("form_errors", json!({ "default": errors.as_ref() }));
                         }
@@ -362,15 +483,39 @@ async fn instanceof_is_a_documented_difference() {
 
 #[tokio::test]
 async fn dump_and_dd_show_php_s_behaviour_and_the_port_s() {
-    for (case, outcome) in load("debug") {
+    let debug = load("debug");
+    for (case, outcome) in &debug {
         assert!(case.debug, "debug/{} is not a debug case", case.id);
-        documented("debug", &case);
+        documented("debug", case);
         assert!(
             outcome.exit.is_some(),
             "debug/{}: PHP's output is missing",
             case.id
         );
     }
+    let outcome = |id: &str| {
+        debug
+            .iter()
+            .find(|(case, _)| case.id == id)
+            .map(|(_, outcome)| outcome)
+            .unwrap_or_else(|| panic!("debug/{id} is missing"))
+    };
+    // PHP prints the dump and the page goes on.
+    assert_eq!(outcome("dump").exit, Some(0));
+    assert!(
+        outcome("dump")
+            .stdout
+            .as_deref()
+            .is_some_and(|out| out.ends_with("OUTER A\nB"))
+    );
+    // `@dd` ends the script before the rest of the page.
+    assert_ne!(outcome("dd").exit, Some(0));
+    assert!(
+        outcome("dd")
+            .stdout
+            .as_deref()
+            .is_some_and(|out| out.ends_with("OUTER A\n"))
+    );
     // PHP prints the dump and, for `@dd`, ends the script. oxblade prints its own format in
     // debug renders only, and `@dd` stops the render with an error.
     let loader = || {
@@ -481,4 +626,57 @@ async fn the_provider_registers_every_directive() {
     let report = app.command("blade:check").await;
     report.assert_failed();
     assert!(report.output().contains("typeof"), "{}", report.output());
+}
+
+/// A form that fails validation redirects back with its errors in the session, and the page it
+/// returns to reads them through `@haserror`. Nothing is shared by hand here: this is the path a
+/// Laravel for Rust application takes.
+#[tokio::test]
+async fn haserror_reads_the_errors_a_form_flashed_to_the_session() {
+    use laravel::testing::MakesHttpRequests;
+    use laravel::{http::Redirect, validation::InvalidInput};
+
+    let root = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(root.path().join("resources/views")).unwrap();
+    std::fs::write(
+        root.path().join("resources/views/page.blade.html"),
+        "@haserror('email') H @else N @endhaserror \
+         @haserror(None) A @else B @endhaserror \
+         @haserror('user.*') U @else V @endhaserror",
+    )
+    .unwrap();
+    let app = Application::configure()
+        .for_testing(root.path())
+        .with_providers(|providers| {
+            providers.add(BladeDirectivesServiceProvider::new());
+            providers.add(BladeServiceProvider::new(|_| BladeEngine::new()));
+        })
+        .with_routing(|routing, _| {
+            routing.web(|routes| {
+                routes.get(ROUTE, |_: Request| async move {
+                    Ok::<_, laravel::Error>(view("page", ()))
+                });
+                routes.post("/form", |_: Request| async move {
+                    let errors = InvalidInput::new()
+                        .with("email", "The email field is required.")
+                        .with("user.name", "The name field is required.");
+                    Ok::<_, laravel::Error>(Redirect::back().with_errors(errors))
+                });
+            });
+        })
+        .create();
+
+    // Without errors the page shows its other branches.
+    let page = app.get(ROUTE).await;
+    assert_eq!(page.status().as_u16(), 200, "{}", page.text());
+    assert_eq!(page.text(), "N   B   V ");
+
+    // The test client follows the redirect back and carries the session along.
+    let page = app.post("/form").from(ROUTE).follow_redirects().await;
+    assert_eq!(page.status().as_u16(), 200, "{}", page.text());
+    assert_eq!(page.text(), "H   A   U ");
+
+    // The errors were flashed for one request: the next page has none again.
+    let page = app.get(ROUTE).with_cookies_from(&page).await;
+    assert_eq!(page.text(), "N   B   V ");
 }

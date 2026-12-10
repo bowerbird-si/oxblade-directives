@@ -163,7 +163,35 @@
             "html": "A\nB"
         },
         {
+            "id": "routeis-non-ascii-literal",
+            "html": "A\n y\nB"
+        },
+        {
+            "id": "routeis-non-ascii-one-byte",
+            "html": "A\nB"
+        },
+        {
+            "id": "routeis-non-ascii-two-bytes",
+            "html": "A\n y\nB"
+        },
+        {
+            "id": "routeis-non-ascii-class",
+            "html": "A\nB"
+        },
+        {
+            "id": "routeis-non-ascii-negated-class",
+            "html": "A\nB"
+        },
+        {
             "id": "routeis-unnamed-route",
+            "html": "A\n y\nB"
+        },
+        {
+            "id": "routeis-unnamed-route-empty-pattern",
+            "html": "A\n y\nB"
+        },
+        {
+            "id": "routeis-unnamed-route-two-stars",
             "html": "A\n y\nB"
         },
         {
@@ -273,6 +301,38 @@
         {
             "id": "haserror-spelling-after-a-letter",
             "html": "x @haserror('email') y "
+        },
+        {
+            "id": "haserror-list-then-field",
+            "html": "A\n err\nB"
+        },
+        {
+            "id": "haserror-list-with-null",
+            "html": "A\n err\nB"
+        },
+        {
+            "id": "haserror-wildcard-first-field-empty",
+            "html": "A\nB"
+        },
+        {
+            "id": "haserror-wildcard-first-field-with-message",
+            "html": "A\n err\nB"
+        },
+        {
+            "id": "haserror-inside-an-echo",
+            "html": "A &lt;?php if (isset({&quot;email&quot;:[&quot;Bad&quot;]}) &amp;&amp; [](&#039;email&#039;)): ?&gt; B"
+        },
+        {
+            "id": "directive-inside-another-directive-s-arguments",
+            "html": "A\n y B"
+        },
+        {
+            "id": "haserror-in-echo-then-compiled",
+            "html": "A @haserror(&#039;email&#039;) @haserror('email') y @endhaserror B"
+        },
+        {
+            "id": "haserror-inside-a-single-quoted-echo",
+            "html": "A @haserror(&#039;email&#039;) B"
         }
     ]
 }

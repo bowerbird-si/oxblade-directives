@@ -54,7 +54,7 @@ A binding that doesn't exist fails the render, where PHP's `isset()` would be fa
 
 ### `@routeis`, `@routeisnot`
 
-`@routeis` shows its body when the name of the current route matches its pattern; `@routeisnot` when it doesn't. The pattern follows PHP's `fnmatch()`: `*` stands for any text, `?` for one character and `[abc]` for one of those characters. `@else` works inside both. With the `laravel` feature they match the route that Laravel for Rust publishes for the request; without it no route is known, so only `*` matches.
+`@routeis` shows its body when the name of the current route matches its pattern; `@routeisnot` when it doesn't. The pattern follows PHP's `fnmatch()`: `*` stands for any text, `?` for one byte and `[abc]` for one of those bytes, so `é` takes `??`. `@else` works inside both. With the `laravel` feature they match the route that Laravel for Rust publishes for the request.
 
 ```blade
 @routeis('admin.*')
@@ -66,11 +66,11 @@ A binding that doesn't exist fails the render, where PHP's `isset()` would be fa
 @endrouteisnot
 ```
 
-A route without a name matches `*` and nothing else, as in PHP.
+Outside such a request, and for a route without a name, the name is empty: `*` and the empty pattern `''` match it and nothing else, as in PHP.
 
 ### `@haserror`
 
-`@haserror` shows its body when the field has a validation message in the default error bag, as Laravel's `MessageBag::has()` decides it: the first message must be something other than the empty string. Several fields all need one, `@haserror(None)` is true when the bag has any message, and a `*` in a field name stands for any text, as in `@haserror('user.*')`. It doesn't define `message`, unlike Laravel's `@error`, so a variable of that name keeps its value. Without an expression the render fails, as PHP's `has()` does.
+`@haserror` shows its body when the field has a validation message in the default error bag, as Laravel's `MessageBag::has()` decides it: the first message must be something other than the empty string. Several fields all need one, and `@haserror(None)` is true when the bag has any message. In a Laravel for Rust application a `*` in a field name stands for any text, as in `@haserror('user.*')`; in a standalone environment, where oxblade's own error bag stands in, a field name is looked up as written. It doesn't define `message`, unlike Laravel's `@error`, so a variable of that name keeps its value. Without an expression the render fails where the view has an error bag, as PHP's `has()` does; without any it is false.
 
 ```blade
 @haserror('email')
@@ -82,7 +82,7 @@ A route without a name matches `*` and nothing else, as in PHP.
 
 ### `@mix`
 
-`@mix` prints the tag of a Laravel Mix entry, versioned through `public/mix-manifest.json`. An argument ending in `.css'` prints a stylesheet link; one ending in `.js'` prints a script tag; anything else prints the versioned URL alone, as in PHP.
+`@mix` prints the tag of a Laravel Mix entry, versioned through `public/mix-manifest.json`. An argument ending in `.css'` prints a stylesheet link; one ending in `.js'` prints a script tag; anything else prints the versioned URL alone, as in PHP. The tag follows the entry: the link needs an entry that ends in `.css`, any other gets the script tag.
 
 ```blade
 @mix('/css/app.css')

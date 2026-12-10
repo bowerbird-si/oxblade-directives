@@ -17,18 +17,19 @@ The directives turn view data into HTML, and three of them read files or configu
 
 **`@window` writes JSON inside the element.** Every value is JSON, with `<` and `>` written as `\u003C` and `\u003E`, so no value can close the `<script>` element. The name must be a JavaScript identifier.
 
-**`@inline` stays inside the public directory.** The path is resolved first and must stay under the public directory; `..` and symbolic links that lead outside are refused. The file must be a regular file, checked before it is opened, of UTF-8 text and at most 32 MiB with an `.html`, `.css` or `.js` extension. Its content is printed as it is, because it is a file the application shipped.
+**`@inline` stays inside the public directory.** The path is resolved first and must stay under the public directory; `..` and symbolic links that lead outside are refused. The file must have an `.html`, `.css` or `.js` extension and be a regular file of UTF-8 text of at most 32 MiB. It is opened without waiting for a FIFO, its type is checked again on the open file, and on Linux the open file's own location is checked too, so a link swapped in after the first check is seen; on other systems that first check is all there is. Its content is printed as it is, because it is a file the application shipped.
 
-**`@mix` reads its manifest inside the public directory.** Laravel reads `mix-manifest.json` from whatever directory the second argument names, `..` included; here that directory must be made of plain names, so the manifest and the `hot` file come from inside the public directory. The manifest is a file of the application; the URL it maps an entry to is printed escaped.
+**`@mix` reads its manifest inside the public directory.** Laravel reads `mix-manifest.json` from whatever directory the second argument names, `..` included; here that directory must be made of plain names, so only `mix-manifest.json` and `hot` in a directory of the public directory are read. A symbolic link inside the public directory is followed, as the web server that serves it follows it. Both files must be regular files of UTF-8 text, the `hot` file of at most 64 KiB and the manifest of at most 4 MiB. The manifest is a file of the application; the URL it maps an entry to is printed escaped.
 
-**Renders stay bounded.** The directives write through the engine's output budget: a long inlined file, a huge `@window` value or many `@repeat` iterations stop at the limits of the oxblade environment. `@dataAttributes` prints at most 1,000 attributes, `@inline` reads at most 32 MiB, and `@haserror` reads a bag of at most 10,000 fields.
+**Renders stay bounded.** The directives write through the engine's output budget: a long inlined file, a huge `@window` value or many `@repeat` iterations stop at the limits of the oxblade environment. `@dataAttributes` prints at most 1,000 attributes, `@inline` reads at most 32 MiB, `@mix` a manifest of at most 4 MiB and a `hot` file of at most 64 KiB, and `@haserror` reads a bag of at most 10,000 fields.
 
 ## What the application must still do
 
 - **Validate URLs.** The paths of `@style`, `@script` and `@mix` are escaped, not checked. Pass paths the application controls, and check the scheme of anything a user can influence.
 - **Allow inline content in your Content Security Policy, or avoid it.** `@style … @endstyle`, `@script … @endscript`, `@window` and `@inline` print inline `<style>` and `<script>` elements. With a strict CSP, move them to files and load those with `@script('/js/app.js')`, or use nonces or hashes.
+- **Inline files the application ships, never uploads.** `@inline` prints a file's content as markup or code, unescaped, and `@style` and `@script` blocks are CSS and JavaScript. What a user uploads doesn't belong there.
 - **Load the icon fonts from a source you trust.** The icon directives print `<i class="…">` elements only. The stylesheet that turns them into glyphs is third-party content; see [oxblade-icons](https://oss.bowerbird.si/oxblade-icons/) for SVG icons that need no font.
-- **Don't put secrets in `@window`.** The value is printed in the page source, JSON-escaped and visible to everyone who can load the page.
+- **Don't put secrets in `@window`, and keep its name yours.** The value is printed in the page source, JSON-escaped and visible to everyone who can load the page. The name chooses a property of `window`, so it must be written by the application, not passed in from a request.
 - **Keep `app.debug` off in production** for the same reasons as elsewhere: with it on, a missing Mix entry fails the render, and oxblade's `@dump` and `@dd` are active.
 
 ## Reporting a vulnerability

@@ -20,9 +20,9 @@ Each entry names a symptom, its cause and the fix. The messages are the ones the
 
 **Fix.** Pass one: `register_with(builder, &Assets::new().public_dir("public"))`. In a Laravel for Rust application the provider takes the directory from the application.
 
-## `Mix manifest not found at: …` or `Mix manifest is not valid JSON at: …`
+## `Mix manifest not found at: …`, `Mix manifest is not a regular file at: …` or `Mix manifest is too large at: …`
 
-**Cause.** `@mix` found no `mix-manifest.json` in the public directory, or the file isn't JSON.
+**Cause.** `@mix` found no `mix-manifest.json` in the public directory, or the file is not a regular file, or it is larger than 4 MiB.
 
 **Fix.** Run the Mix build (`npx mix`), and check that the application's public directory is the one Mix writes to. `@mix` doesn't fall back to the unversioned path when the manifest is missing.
 
@@ -78,7 +78,7 @@ Each entry names a symptom, its cause and the fix. The messages are the ones the
 
 **Cause.** The first argument of `@window` isn't a name JavaScript accepts, so it can't be the left side of an assignment.
 
-**Fix.** Pass a name such as `settings` or a dotted path you build yourself; the directive prints `window.<name> = …`.
+**Fix.** Pass one identifier, such as `settings` or `_ga`: the directive prints `window.<name> = …`, so a dotted path can't be its name. For a nested object pass a map, as `@window('settings', {ga: {id: 'G-123'}})`.
 
 ## `@dataAttributes key "…" is not a valid attribute name`
 
@@ -88,7 +88,7 @@ Each entry names a symptom, its cause and the fix. The messages are the ones the
 
 ## `@routeis` prints nothing
 
-**Cause.** `@routeis` and `@routeisnot` match the route that Laravel for Rust publishes for a request. Built without the `laravel` feature, or rendered outside such a request, they know no route, so only `*` matches. A route without an alias matches `*` only, as in PHP.
+**Cause.** `@routeis` and `@routeisnot` match the route that Laravel for Rust publishes for a request. Built without the `laravel` feature, or rendered outside such a request, they know no route, and a route without an alias has the empty name: only `*` and `''` match it, as in PHP.
 
 **Fix.** Enable the `laravel` feature and render through the application; `share_route_alias("admin.index")` in a route's handler publishes its alias, as the framework does for named routes. In a standalone environment, pass the route name as view data and use `@if (route == 'admin.index')`.
 

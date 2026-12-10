@@ -30,7 +30,7 @@ let assets = Assets::new().public_dir("public");
 let blade = oxblade_directives::register_with(Environment::builder(loader), &assets)?.build();
 ```
 
-`@routeis` and `@routeisnot` need the `laravel` feature and a request of a Laravel for Rust application: outside one they know no route, so only `*` matches. `@haserror` reads the validation errors of the request; a standalone environment has none until its `RequestContext` carries them.
+`@routeis` and `@routeisnot` need the `laravel` feature and a request of a Laravel for Rust application. Outside one they know no route, and a route without a name has the empty name: only `*` and `''` match. `@haserror` reads the validation errors of the request; a standalone environment has none until its `RequestContext` carries them.
 
 ## In a Laravel for Rust application
 
@@ -69,7 +69,7 @@ config.set(Assets::new().mix_url("https://cdn.example.com"));
 - a `hot` file with the URL of the development server: `@mix` then points there, as `//localhost:8080/js/app.js`, unless `app.mix_hot_proxy_url` is set;
 - otherwise `mix-manifest.json`, which maps each entry to its versioned path: `@mix('/js/app.js')` prints `<script src="/js/app.js?id=abc123"></script>`.
 
-Without a manifest the render fails. A missing entry returns the path when `app.debug` is off and fails the render when it is on.
+Both must be regular files of UTF-8 text: a `hot` file of at most 64 KiB and a manifest of at most 4 MiB. A manifest that isn't JSON has no entries. Without a manifest the render fails. A missing entry returns the path when `app.debug` is off and fails the render when it is on.
 
 ## Check templates
 

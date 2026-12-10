@@ -38,7 +38,9 @@ pub use blade::{register, register_with};
 #[cfg(feature = "laravel")]
 pub use laravel::BladeDirectivesServiceProvider;
 
-/// Hooks for this package's own fuzz targets. Not part of the public API.
+/// Hooks for this package's own fuzz targets, behind the `__private` feature. Not part of the
+/// public API.
+#[cfg(feature = "__private")]
 #[doc(hidden)]
 pub mod __private {
     /// Rewrites a template's source the way [`crate::register`] makes an environment do.

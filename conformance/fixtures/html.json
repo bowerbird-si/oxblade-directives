@@ -95,6 +95,26 @@
             "error": "Illuminate\\Foundation\\MixManifestNotFoundException"
         },
         {
+            "id": "mix-entry-number",
+            "html": "A\n<script src=\"/build.js123\"></script>\nB"
+        },
+        {
+            "id": "mix-entry-true",
+            "html": "A\n<script src=\"/flags.js1\"></script>\nB"
+        },
+        {
+            "id": "mix-entry-false",
+            "html": "A\n<script src=\"/flags.js\"></script>\nB"
+        },
+        {
+            "id": "mix-entry-array",
+            "error": "ErrorException"
+        },
+        {
+            "id": "mix-tag-by-expression-suffix",
+            "html": "A\n<link rel=\"stylesheet\" href=\"/admin.css/js/app.js?v=2\">\nB"
+        },
+        {
             "id": "mix-css",
             "html": "A\n<link rel=\"stylesheet\" href=\"/css/app.css?id=def456\">\nB"
         },

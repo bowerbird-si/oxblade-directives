@@ -35,14 +35,14 @@ This document describes the security boundaries, threats, and mitigations for `o
 - **Mitigation:**
   - The path may hold plain names only: no `..`, no root, no NUL byte.
   - The target is resolved with `canonicalize` and must stay under the resolved public directory; on Linux the open handle is resolved again through `/proc/self/fd`, so a link swapped in after the check is seen too.
-  - It must be a regular file. The type is checked before the open, because opening a FIFO waits for a writer, and again on the open handle. At most 32 MiB, checked before the read and again on the bytes read, and valid UTF-8.
+  - It must be a regular file. The extension is checked before anything is opened, the type before the open, because opening a FIFO waits for a writer, and again on the open handle: the file is opened without waiting on Unix, so a FIFO swapped in between cannot block. At most 32 MiB, checked before the read and again on the bytes read, and valid UTF-8.
   - Only `.html`, `.css` and `.js` files are printed; nothing is executed.
   - Checked by `inline_refuses_what_it_should_not_print`, `inline_refuses_a_fifo_without_waiting_for_a_writer`, `inline_refuses_content_it_cannot_print_safely`, the `inline-*` conformance cases and the `inline` fuzz target.
 
 ### T3. Reading outside the public directory with `@mix`
 
 - **Risk:** Laravel reads the manifest from whatever directory the second argument names, `../config` included, and a `hot` file there decides the host every asset loads from.
-- **Mitigation:** the directory may hold plain names only, so the manifest and the `hot` file come from inside the public directory. The URL a manifest entry gives is escaped into the attribute. Checked by `mix_reads_manifests_inside_the_public_directory_only` and the `mix` fuzz target.
+- **Mitigation:** the directory may hold plain names only, so only `mix-manifest.json` and `hot` of a directory of the public directory are read. A symbolic link inside the public directory is followed, as the web server that serves the directory follows it; what it reaches is published by the same server anyway. Each file must be a regular UTF-8 file: the `hot` file of at most 64 KiB and the manifest of at most 4 MiB. Only a URL comes out, escaped into the attribute. Checked by `mix_reads_manifests_inside_the_public_directory_only`, `mix_reads_small_regular_files_and_follows_links` and the `mix` and `mix_files` fuzz targets.
 
 ### T4. Denial of service
 
@@ -50,7 +50,7 @@ This document describes the security boundaries, threats, and mitigations for `o
 - **Mitigation:**
   - `fnmatch()` and `Str::is()` are matched in one pass over the text, with each `*` taking one more character when the rest fails; `many_stars_stay_linear` checks 200 stars against 2,000 characters.
   - The precompiler scans the source once and searches for each directive's spelling only from the previous replacement onwards.
-  - `@dataAttributes` prints at most 1,000 attributes, `@haserror` reads a bag of at most 10,000 fields and `@inline` reads at most 32 MiB.
+  - `@dataAttributes` prints at most 1,000 attributes, `@haserror` reads a bag of at most 10,000 fields, `@inline` reads at most 32 MiB, and `@mix` a manifest of at most 4 MiB and a `hot` file of at most 64 KiB.
   - The directives write through the engine's output budget, so a long file or many `@repeat` iterations stop at the environment's limits.
 
 ### T5. Template confusion through the precompiler
@@ -67,7 +67,7 @@ This document describes the security boundaries, threats, and mitigations for `o
 
 - **Mitigation:**
   - `#![forbid(unsafe_code)]`, and `clippy::unwrap_used` and `clippy::expect_used` are denied in the library.
-  - Dependencies are oxblade, serde_json and, behind the `laravel` feature, oxblade-laravel. No network calls, no telemetry, no environment reads.
+  - Dependencies are oxblade, serde_json, `libc` on Unix for one open flag, and, behind the `laravel` feature, oxblade-laravel. No network calls, no telemetry, no environment reads. The `__private` hooks are behind a feature only the fuzz targets enable.
   - `cargo-deny` (advisories, licences, bans, sources) runs in `scripts/kit ci` and in the kit's daily run.
 
 ## 4. Residual risks and non-goals
@@ -76,4 +76,4 @@ This document describes the security boundaries, threats, and mitigations for `o
 - The paths of `@style`, `@script` and `@mix` are escaped, not checked: an application that lets a user choose them must check the scheme itself.
 - A `@window` value is in the page source for everyone who can load the page.
 - `@haserror` reads the engine's own `errors` object through its `first()`, `any()` and `all()` methods when the view shares no error data. That object doesn't list its fields, so a field name with `*` then matches nothing.
-- `@mix` reads the whole manifest into memory; a manifest of unreasonable size is the build's problem.
+- `@mix` follows symbolic links inside the public directory, as a web server does: a link that leaves the directory makes `@mix` read a manifest or a `hot` file from outside it. Only a URL comes out, escaped.

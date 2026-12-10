@@ -12,7 +12,7 @@ members = ["."]
 
 [dependencies]
 libfuzzer-sys = "0.4"
-oxblade-directives = { path = "../crates/oxblade-directives" }
+oxblade-directives = { path = "../crates/oxblade-directives", features = ["__private"] }
 serde_json = "1"
 tempfile = "3"
 
@@ -38,6 +38,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "mix_files"
+path = "fuzz_targets/mix_files.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "inline"
 path = "fuzz_targets/inline.rs"
 test = false
@@ -56,4 +63,3 @@ name = "has_error"
 path = "fuzz_targets/has_error.rs"
 test = false
 doc = false
-bench = false

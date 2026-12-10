@@ -23,19 +23,24 @@ conformance/
 | `rust` | The same template for oxblade, with Rust expressions; absent when the port has no counterpart |
 | `data` | The view's data |
 | `errors` | Messages per field for the default error bag |
-| `route`, `route_name` | Render through a route of the HTTP kernel, with this name; `route_name: null` for a route without one |
-| `public` | The public directory for `@mix` and `@inline`: `manifest`, `hot`, `mix_url`, `mix_hot_proxy_url`, `app_debug` |
+| `route`, `route_name` | Render through a route of the HTTP kernel, with this name (the usual one is `webshop.checkout`); `unnamed: true` for a route without one |
+| `public` | The public directory for `@mix` and `@inline`: `manifest`, `manifests` (a manifest per directory, because Laravel caches each by its path), `hot`, `mix_url`, `mix_hot_proxy_url`, `app_debug` |
 | `debug` | `true` for `@dump` and `@dd`, which run in a child process |
 | `rust_out` | The port's output, when it differs from PHP's on purpose |
 | `rust_error` | Part of the error the port fails with, when PHP renders or fails differently |
+| `php_error` | The class of the exception PHP threw, when the port fails too: both must fail alike |
 | `difference` | The difference from the README's "Differences from PHP" that explains the two fields above |
 
 A fixture entry is `html` (the exact output), `error` (the class of the exception PHP threw) or, for a
 debug case, `stdout` and `exit` (what the child process printed and how it ended).
 
 A case without `rust_out` and `rust_error` must render exactly what PHP rendered. A case with either
-must behave as they say and name a difference; `tests/conformance.rs` fails when the README doesn't
-document that difference, and when a `rust_out` case matches PHP after all.
+behaves as it says and names a difference; `tests/conformance.rs` fails when the README doesn't
+document that difference, when a `rust_out` case matches PHP after all, and when a case says both.
+Where PHP fails and the port fails too, `rust_error` says part of the port's error and `php_error`
+the class of PHP's exception: the test fails when the fixture holds another class, and when a case
+with `rust_error` over a failed PHP run names none. A case without `rust` is rendered nowhere, so
+the test lists each with its reason.
 
 A row of `parity.toml` is covered when the port renders what PHP renders for the inputs the PHP
 package documents. Where the port goes beyond them (arguments are evaluated, missing bindings fail,

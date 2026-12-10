@@ -13,7 +13,9 @@
 //! | `@haserror('email')` | `@if (directives::has_error(errors ?? None, form_errors ?? None, ['email']))` | the condition reads the view's error bags |
 //!
 //! Names under `directives::` belong to this package. A rewrite keeps the arguments as they were
-//! written, so a template keeps its lines and diagnostics keep their line numbers.
+//! written, so a template keeps its lines and diagnostics keep their line numbers. `@endhaserror`
+//! drops whatever follows its name, as PHP does: a line break inside its parentheses shifts the
+//! lines after it.
 //!
 //! The scanner follows Blade's rules for finding a directive: an `@` after a letter, digit or
 //! underscore is text, `@@name` is an escaped literal, the name is case-sensitive, and its
@@ -22,31 +24,28 @@
 //! spelling that follows a letter can stand in for the directive found later, which stays as
 //! text. This scanner picks the same occurrence and escapes the one it found, as the engine does
 //! for its own directives. What the engine never treats as a directive is left alone: the
-//! expression of an echo, an escaped `@@name(…)`, and the arguments of another directive.
+//! expression of an echo, an escaped `@@name(…)`, and the arguments of another directive. An echo
+//! or a directive whose parentheses never close doesn't stop the directives after it.
 
 /// The namespace of the directive and helper names this package generates.
 pub(crate) const INTERNAL: &str = "directives::";
 
 /// Rewrites every directive form that needs it. Sources without them are returned unchanged.
 pub(crate) fn rewrite(source: &str) -> String {
-    let Some((statements, skipped)) = scan(source) else {
-        return source.to_owned();
-    };
-    // Each replacement of a range of the source, by where it starts.
-    let mut edits: Vec<(usize, usize, String)> = Vec::new();
-    // The directives that stood in for one replaced somewhere else: Blade leaves them as text.
-    let mut literal: Vec<usize> = Vec::new();
+    let (statements, skipped) = scan(source);
+    // A change to the source: `at..end` gives way to `text`, or `text` goes in before `at`.
+    let mut edits: Vec<(usize, usize, bool, String)> = Vec::new();
+    // The skipped range the search has reached: the ranges are in order, and so are the places.
+    let mut skipped_at = 0;
     // Where the search for the next directive's spelling starts.
     let mut bound = 0;
     for (found, statement) in statements {
         let spelling = &source[found..statement.end];
-        let Some(start) = first_occurrence(source, spelling, bound, &skipped) else {
-            bound = 0;
-            continue;
-        };
+        // The directive found is outside every skipped range, so the search ends there at the
+        // latest.
+        let start = first_occurrence(source, spelling, bound, &skipped, &mut skipped_at).unwrap_or(found);
         bound = start + spelling.len();
-        literal.retain(|&at| !(start..bound).contains(&at));
-        if statement.escaped {
+        if statement.escaped || statement.unclosed {
             continue;
         }
         let Some(replacement) = rewrite_statement(statement.name, statement.args) else {
@@ -59,24 +58,26 @@ pub(crate) fn rewrite(source: &str) -> String {
             && source[..start]
                 .ends_with(|character: char| character.is_ascii_alphanumeric() || character == '_');
         let opener = if after_letter { "{{ '' }}" } else { "" };
-        edits.push((start, bound, format!("{opener}{replacement}")));
+        edits.push((start, bound, false, format!("{opener}{replacement}")));
         if moved {
             // A second `@` makes the engine print the directive that was found.
-            literal.push(found);
+            edits.push((found, found, true, "@".to_owned()));
         }
     }
     if edits.is_empty() {
         return source.to_owned();
     }
-    for at in literal {
-        edits.push((at, at, "@".to_owned()));
-    }
-    edits.sort_by_key(|(at, _, _)| *at);
+    // A replacement comes before what is inserted at the same place.
+    edits.sort_by_key(|(at, _, insertion, _)| (*at, *insertion));
     let mut out = String::with_capacity(source.len());
     let mut copied = 0;
-    for (at, end, text) in edits {
+    for (at, end, text) in edits.iter().map(|(at, end, _, text)| (*at, *end, text)) {
+        // A directive left as text that a later replacement took over is already rewritten.
+        if at < copied {
+            continue;
+        }
         out.push_str(&source[copied..at]);
-        out.push_str(&text);
+        out.push_str(text);
         copied = end;
     }
     out.push_str(&source[copied..]);
@@ -84,12 +85,21 @@ pub(crate) fn rewrite(source: &str) -> String {
 }
 
 /// The first occurrence of `spelling` at or after `from` that isn't inside an echo's expression
-/// or a directive's arguments.
-fn first_occurrence(source: &str, spelling: &str, from: usize, skipped: &[(usize, usize)]) -> Option<usize> {
+/// or a directive's arguments. `cursor` is the first skipped range that may still hold `from`.
+fn first_occurrence(
+    source: &str,
+    spelling: &str,
+    from: usize,
+    skipped: &[(usize, usize)],
+    cursor: &mut usize,
+) -> Option<usize> {
     let mut at = from;
     while let Some(offset) = source[at..].find(spelling) {
         at += offset;
-        if !skipped.iter().any(|&(from, to)| from <= at && at < to) {
+        while skipped.get(*cursor).is_some_and(|&(_, to)| to <= at) {
+            *cursor += 1;
+        }
+        if !skipped.get(*cursor).is_some_and(|&(from, _)| from <= at) {
             return Some(at);
         }
         at += 1;
@@ -120,7 +130,10 @@ fn rewrite_statement(name: &str, args: Option<&str>) -> Option<String> {
         }
         "pushonce" => trimmed.and_then(pushonce),
         "haserror" => has_error(args),
-        "endhaserror" => Some("@endif".to_owned()),
+        // PHP drops whatever follows the name; a masked region's marker stays, though.
+        "endhaserror" => args
+            .is_none_or(|args| !args.contains('\0'))
+            .then(|| "@endif".to_owned()),
         _ => None,
     }
 }
@@ -170,9 +183,12 @@ fn pushonce(expression: &str) -> Option<String> {
         group.replace('-', "_")
     );
     // A part with a quote, a backslash or a NUL byte, as a masked region's marker has, can't go
-    // into the rewritten directive: it is left to the engine.
+    // into the rewritten directive: it is left to the engine. Nor can a stack name with a line
+    // break, which the key would repeat: the template must keep its lines.
     let plain = |part: &str| !part.bytes().any(|byte| b"'\"\\\0".contains(&byte));
-    (plain(stack) && plain(&key) && plain(rest)).then(|| format!("@pushonce('{stack}', '{key}')"))
+    let unwrapped = !stack.contains(['\n', '\r']);
+    (plain(stack) && plain(&key) && plain(rest) && unwrapped)
+        .then(|| format!("@pushonce('{stack}', '{key}')"))
 }
 
 /// One `@name`, `@name (args)` or `@@name (args)` as Blade's statement pass finds it.
@@ -186,6 +202,9 @@ struct Statement<'s> {
     /// The position after the arguments, or after the name without any: the blanks that follow
     /// a directive stay in the template.
     end: usize,
+    /// Whether the parenthesis after the name never closes: Blade gives the directive no
+    /// arguments, and it is never rewritten.
+    unclosed: bool,
 }
 
 /// Every directive of a template with the position of its `@`.
@@ -196,10 +215,9 @@ type Statements<'s> = Vec<(usize, Statement<'s>)>;
 type Skipped = Vec<(usize, usize)>;
 
 /// Finds every directive in `source`, with the position of its `@`, and the places where the
-/// engine looks for none: the expression of an echo and the arguments of a directive.
-///
-/// Returns `None` when an echo or a directive's arguments are never closed: nothing is rewritten.
-fn scan(source: &str) -> Option<(Statements<'_>, Skipped)> {
+/// engine looks for none: the expression of a closed echo and the closed arguments of a
+/// directive.
+fn scan(source: &str) -> (Statements<'_>, Skipped) {
     let bytes = source.as_bytes();
     let mut statements = Vec::new();
     let mut skipped = Vec::new();
@@ -207,9 +225,14 @@ fn scan(source: &str) -> Option<(Statements<'_>, Skipped)> {
     while at < bytes.len() {
         if bytes[at] == b'{' {
             if let Some((open, close)) = echo_delimiters(&bytes[at..]) {
-                let end = scan_expression(bytes, at + open, close)? + close.len();
-                skipped.push((at, end));
-                at = end;
+                // An echo whose expression never closes is text, as Blade leaves it.
+                if let Some(end) = scan_expression(bytes, at + open, close) {
+                    let end = end + close.len();
+                    skipped.push((at, end));
+                    at = end;
+                    continue;
+                }
+                at += open;
                 continue;
             }
             at += 1;
@@ -227,10 +250,19 @@ fn scan(source: &str) -> Option<(Statements<'_>, Skipped)> {
             continue;
         }
         let args_at = skip_horizontal(bytes, name_end);
+        let mut unclosed = false;
         let (args, end) = if bytes.get(args_at) == Some(&b'(') {
-            let close = scan_expression(bytes, args_at + 1, b")")?;
-            skipped.push((args_at, close + 1));
-            (Some(&source[args_at + 1..close]), close + 1)
+            match scan_expression(bytes, args_at + 1, b")") {
+                Some(close) => {
+                    skipped.push((args_at, close + 1));
+                    (Some(&source[args_at + 1..close]), close + 1)
+                }
+                // The engine reports a directive whose arguments never close.
+                None => {
+                    unclosed = true;
+                    (None, args_at)
+                }
+            }
         } else {
             (None, name_end)
         };
@@ -241,11 +273,12 @@ fn scan(source: &str) -> Option<(Statements<'_>, Skipped)> {
                 escaped,
                 args,
                 end,
+                unclosed,
             },
         ));
         at = end;
     }
-    Some((statements, skipped))
+    (statements, skipped)
 }
 
 /// The delimiter lengths of the echo that starts at `at`: `(opening, closing)`.
@@ -487,6 +520,8 @@ mod tests {
         // The engine's marker of a masked region, a NUL byte in the argument, is never dropped.
         same("@pushonce('\0oxblade:0\0:chart')");
         same("@pushonce('js:char\0t')");
+        // The key repeats the stack name, so one with a line break is left to the engine too.
+        same("@pushonce('a\nb:chart')");
     }
 
     #[test]
@@ -522,8 +557,11 @@ mod tests {
             rewrite("@haserror('a)b')"),
             "@if (directives::has_error(errors ?? None, form_errors ?? None, ['a)b']))"
         );
-        // A quote that is never closed leaves the directive to the engine.
-        same("@haserror('email y @endhaserror");
+        // A directive whose arguments never close is left to the engine; the ones after it are not.
+        assert_eq!(
+            rewrite("@haserror('email y @endhaserror"),
+            "@haserror('email y @endif"
+        );
     }
 
     #[test]
@@ -653,13 +691,22 @@ mod tests {
     }
 
     #[test]
-    fn nothing_after_an_unclosed_echo_is_rewritten() {
+    fn an_unclosed_echo_or_directive_does_not_stop_the_rewrites_after_it() {
         assert_eq!(
             rewrite("{{ \"@haserror('email')\" }}\n@istrue(v, 'x')"),
             "{{ \"@haserror('email')\" }}\n@directives::istrue(v, 'x')"
         );
-        same("{{ \"unclosed\n@istrue(a, b)");
-        same("@custom(\"unclosed\n@istrue(a, b)");
+        // Blade gives a directive whose arguments never close no arguments, and goes on.
+        assert_eq!(
+            rewrite("@istrue(v, 'yes')A @unknown("),
+            "@directives::istrue(v, 'yes')A @unknown("
+        );
+        assert_eq!(
+            rewrite("{{ \"unclosed\n@istrue(a, b)"),
+            "{{ \"unclosed\n@directives::istrue(a, b)"
+        );
+        // Such a directive itself is left to the engine, whatever its name.
+        same("@haserror('email\n@istrue(a)");
     }
 
     #[test]
@@ -668,6 +715,27 @@ mod tests {
         assert_eq!(
             rewrite(source),
             "\0oxblade:0\0@directives::istrue(a, b)\0oxblade:1\0"
+        );
+        // What a rewrite would drop is left alone.
+        same("@endhaserror(\0oxblade:0\0)");
+        assert_eq!(
+            rewrite("@haserror(\0oxblade:0\0)"),
+            "@if (directives::has_error(errors ?? None, form_errors ?? None, [\0oxblade:0\0]))"
+        );
+    }
+
+    #[test]
+    fn many_directives_take_time_in_proportion_to_their_number() {
+        let source = "@istrue(v, 'x')".repeat(4_000);
+        let started = std::time::Instant::now();
+        let rewritten = rewrite(&source);
+        assert!(rewritten.starts_with("@directives::istrue(v, 'x')"));
+        // Quadratic work would take seconds here; this takes a few milliseconds.
+        assert!(
+            started.elapsed() < std::time::Duration::from_millis(500),
+            "{:?} for {} directives",
+            started.elapsed(),
+            4_000
         );
     }
 }

@@ -8,16 +8,24 @@
 //! Laravel's `Illuminate\Foundation\Mix` as the model for the manifest.
 
 use std::{
-    fs::{self, File},
-    io::Read,
+    fmt,
+    fs::{self, File, OpenOptions},
+    io::{self, Read},
     path::{Component, Path, PathBuf},
 };
 
-use oxblade::error::{Error, ErrorKind, Result};
+use oxblade::{
+    error::{Error, ErrorKind, Result},
+    value::Value,
+};
 use serde_json::Value as Json;
 
-/// The largest file `@inline` reads.
+use crate::php;
+
+/// The largest file `@inline` reads, and the largest `hot` file and Mix manifest `@mix` reads.
 const MAX_INLINE_BYTES: u64 = 32 * 1024 * 1024;
+const MAX_HOT_BYTES: u64 = 64 * 1024;
+const MAX_MANIFEST_BYTES: u64 = 4 * 1024 * 1024;
 
 /// Where `@mix` and `@inline` read files, and Laravel's Mix settings.
 ///
@@ -128,6 +136,9 @@ impl Assets {
 
 /// Reads a Mix entry from `public` as Laravel's `Mix` class does, with `settings` standing in
 /// for `app.mix_url`, `app.mix_hot_proxy_url` and `app.debug`.
+///
+/// The `hot` file and the manifest are read through symbolic links, as a web server serves the
+/// public directory; only a URL comes out of them. Each must be a regular file of UTF-8 text.
 pub(crate) fn mix_from(public: &Path, settings: &Assets, path: &str, directory: &str) -> Result<String> {
     let path = leading_slash(path);
     // Laravel leaves an empty directory or one that starts with `/` as written and prefixes any other.
@@ -139,22 +150,30 @@ pub(crate) fn mix_from(public: &Path, settings: &Assets, path: &str, directory: 
     let public = manifest_directory(public, &directory)?;
     let hot = public.join("hot");
     if hot.is_file() {
-        // Laravel falls back to its development server when the file can't be read as a URL.
-        let url = fs::read_to_string(&hot).unwrap_or_default();
+        let url = read_regular(&hot, MAX_HOT_BYTES)
+            .map_err(|error| fault(format!("Mix hot file {error} at: {}", hot.display())))?;
         return Ok(settings.hot_url(&url, &path));
     }
     let manifest = public.join("mix-manifest.json");
-    let missing = |what: &str| fault(format!("Mix manifest {what} at: {}", manifest.display()));
-    let text = fs::read_to_string(&manifest).map_err(|_| missing("not found"))?;
+    let unreadable = |error: ReadError| fault(format!("Mix manifest {error} at: {}", manifest.display()));
     // PHP's `json_decode()` returns null for text that isn't JSON, which leaves no entry.
+    let text = match read_regular(&manifest, MAX_MANIFEST_BYTES) {
+        Ok(text) => text,
+        Err(ReadError::NotUtf8) => String::new(),
+        Err(error) => return Err(unreadable(error)),
+    };
     let entries: Json = serde_json::from_str(&text).unwrap_or(Json::Null);
     match entries.get(&path) {
-        Some(Json::String(url)) => Ok(format!("{}{directory}{url}", settings.mix_url)),
+        Some(entry @ (Json::String(_) | Json::Number(_) | Json::Bool(_))) => {
+            // PHP prints the entry as it is: `123`, `1` for true and nothing for false.
+            let entry = php::strval(&Value::Json(entry))?;
+            Ok(format!("{}{directory}{entry}", settings.mix_url))
+        }
         Some(Json::Null) | None if settings.debug => {
             Err(fault(format!("Unable to locate Mix file: {path}.")))
         }
         Some(Json::Null) | None => Ok(path),
-        // PHP would print `Array` after a warning; an entry that isn't a URL fails here.
+        // PHP fails on "Array to string conversion".
         Some(_) => Err(fault(format!("Mix file is not a string: {path}."))),
     }
 }
@@ -198,6 +217,13 @@ pub(crate) fn inline_from(public: &Path, path: &str) -> Result<String> {
         return Err(outside());
     }
     let reject = |what: &str| fault(format!("@inline {what}: {path}"));
+    let (open, close) = match relative.extension().and_then(|extension| extension.to_str()) {
+        Some("js") => ("<script>\n", "</script>"),
+        Some("css") => ("<style>\n", "</style>"),
+        Some("html") => ("", ""),
+        // The extension is checked before anything is opened.
+        _ => return Err(reject("supports .html, .css and .js files only")),
+    };
     let target = public.join(relative);
     let root = fs::canonicalize(public).map_err(|_| {
         fault(format!(
@@ -218,7 +244,7 @@ pub(crate) fn inline_from(public: &Path, path: &str) -> Result<String> {
     {
         return Err(reject("reads regular files only"));
     }
-    let file = File::open(&target).map_err(|_| reject("cannot read the file"))?;
+    let file = open_regular(&target).map_err(|_| reject("cannot read the file"))?;
     let metadata = file.metadata().map_err(|_| reject("cannot read the file"))?;
     if !metadata.file_type().is_file() {
         return Err(reject("reads regular files only"));
@@ -227,30 +253,91 @@ pub(crate) fn inline_from(public: &Path, path: &str) -> Result<String> {
     if opened_outside(&file, &root) {
         return Err(outside());
     }
-    if metadata.len() > MAX_INLINE_BYTES {
-        return Err(reject("file is too large"));
-    }
-    let mut bytes = Vec::new();
-    file.take(MAX_INLINE_BYTES.saturating_add(1))
-        .read_to_end(&mut bytes)
-        .map_err(|_| reject("cannot read the file"))?;
-    if bytes.len() as u64 > MAX_INLINE_BYTES {
-        return Err(reject("file is too large"));
-    }
-    let content = String::from_utf8(bytes).map_err(|_| reject("reads UTF-8 text only"))?;
+    let content = read_text(file, metadata.len(), MAX_INLINE_BYTES).map_err(|error| {
+        reject(match error {
+            ReadError::TooLarge => "file is too large",
+            ReadError::NotUtf8 => "reads UTF-8 text only",
+            _ => "cannot read the file",
+        })
+    })?;
     // The comment names the file as `/js/app.js`, written with the slash or without.
     let comment = format!(
         "/* {} */\n",
         comment_path(&leading_slash(path.trim_start_matches('/')))
     );
-    Ok(
-        match relative.extension().and_then(|extension| extension.to_str()) {
-            Some("js") => format!("<script>\n{comment}{content}</script>"),
-            Some("css") => format!("<style>\n{comment}{content}</style>"),
-            Some("html") => format!("{comment}{content}"),
-            _ => return Err(reject("supports .html, .css and .js files only")),
-        },
-    )
+    Ok(format!("{open}{comment}{content}{close}"))
+}
+
+/// Why a file of the public directory couldn't be read whole.
+#[derive(Debug)]
+enum ReadError {
+    /// Nothing of that name.
+    NotFound,
+    /// A directory, a FIFO or a device.
+    NotRegular,
+    /// More bytes than the reader accepts.
+    TooLarge,
+    /// Not UTF-8.
+    NotUtf8,
+    /// Any other failure of the system's file calls.
+    Other,
+}
+
+impl fmt::Display for ReadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::NotFound => "not found",
+            Self::NotRegular => "is not a regular file",
+            Self::TooLarge => "is too large",
+            Self::NotUtf8 => "is not UTF-8 text",
+            Self::Other => "cannot be read",
+        })
+    }
+}
+
+/// Opens a file for reading without waiting: on Unix a FIFO or a device opens at once instead
+/// of waiting for a peer, and the caller tells its type from the handle.
+fn open_regular(path: &Path) -> io::Result<File> {
+    let mut options = OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NONBLOCK);
+    }
+    options.open(path)
+}
+
+/// Reads a regular file of at most `limit` bytes of UTF-8 text, whole.
+fn read_regular(path: &Path, limit: u64) -> std::result::Result<String, ReadError> {
+    let file = open_regular(path).map_err(|error| {
+        if error.kind() == io::ErrorKind::NotFound {
+            ReadError::NotFound
+        } else {
+            ReadError::Other
+        }
+    })?;
+    let metadata = file.metadata().map_err(|_| ReadError::Other)?;
+    if !metadata.file_type().is_file() {
+        return Err(ReadError::NotRegular);
+    }
+    read_text(file, metadata.len(), limit)
+}
+
+/// Reads an open file of `len` bytes, if that is at most `limit`, as UTF-8 text.
+fn read_text(file: File, len: u64, limit: u64) -> std::result::Result<String, ReadError> {
+    if len > limit {
+        return Err(ReadError::TooLarge);
+    }
+    // One byte more tells when the file grew since its length was read.
+    let mut bytes = Vec::new();
+    file.take(limit.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(|_| ReadError::Other)?;
+    if bytes.len() as u64 > limit {
+        return Err(ReadError::TooLarge);
+    }
+    String::from_utf8(bytes).map_err(|_| ReadError::NotUtf8)
 }
 
 /// Whether the file behind an open handle lives outside `root`.
@@ -405,6 +492,65 @@ mod tests {
         );
         let error = Assets::new().mix("/js/app.js", "").unwrap_err();
         assert_eq!(error.message, "@mix and @inline need a public directory");
+    }
+
+    #[test]
+    fn mix_prints_a_scalar_manifest_entry_as_php_does() {
+        let (_dir, assets) = public(&[(
+            "mix-manifest.json",
+            r#"{"/n.js": 123, "/f.js": 1.5, "/t.js": true, "/no.js": false, "/s.js": "/js/app.js?id=abc123"}"#,
+        )]);
+        assert_eq!(assets.mix("/n.js", "").unwrap(), "123");
+        assert_eq!(assets.mix("/f.js", "").unwrap(), "1.5");
+        assert_eq!(assets.mix("/t.js", "").unwrap(), "1");
+        assert_eq!(assets.mix("/no.js", "").unwrap(), "");
+        assert_eq!(assets.mix("/s.js", "").unwrap(), "/js/app.js?id=abc123");
+        // The manifest directory is printed in front of whatever the entry is.
+        let (_dir, assets) = public(&[("admin/mix-manifest.json", r#"{"/n.js": 123}"#)]);
+        assert_eq!(assets.mix("/n.js", "admin").unwrap(), "/admin123");
+    }
+
+    #[test]
+    fn mix_reads_small_regular_files_and_follows_links() {
+        let (dir, assets) = public(&[("hot", "http://localhost:8080\n")]);
+        std::fs::write(dir.path().join("hot"), "x".repeat(64 * 1024 + 1)).unwrap();
+        let error = assets.mix("/js/app.js", "").unwrap_err();
+        assert!(
+            error.message.starts_with("Mix hot file is too large at: "),
+            "{error}"
+        );
+
+        let (dir, assets) = public(&[]);
+        std::fs::write(
+            dir.path().join("mix-manifest.json"),
+            " ".repeat(4 * 1024 * 1024 + 1),
+        )
+        .unwrap();
+        let error = assets.mix("/js/app.js", "").unwrap_err();
+        assert!(
+            error.message.starts_with("Mix manifest is too large at: "),
+            "{error}"
+        );
+
+        // Text that isn't UTF-8 decodes to null in PHP, as any text that isn't JSON does.
+        let (dir, assets) = public(&[]);
+        std::fs::write(dir.path().join("mix-manifest.json"), [0xff, b'\n']).unwrap();
+        assert_eq!(assets.mix("/js/app.js", "").unwrap(), "/js/app.js");
+
+        // A manifest directory that is a link out of the public directory is read, as a web
+        // server would serve it.
+        #[cfg(unix)]
+        {
+            let (dir, assets) = public(&[]);
+            let shared = tempfile::tempdir().unwrap();
+            std::fs::write(
+                shared.path().join("mix-manifest.json"),
+                r#"{"/js/app.js": "/shared.js"}"#,
+            )
+            .unwrap();
+            std::os::unix::fs::symlink(shared.path(), dir.path().join("build")).unwrap();
+            assert_eq!(assets.mix("/js/app.js", "build").unwrap(), "/build/shared.js");
+        }
     }
 
     #[test]

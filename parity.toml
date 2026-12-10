@@ -24,12 +24,12 @@ command = "conformance/generate.sh"
 outputs = ["conformance/fixtures"]
 
 [fixtures]
-count = 204
+count = 224
 source = "self"
 
 [parity]
 level = "full"
-verified = 2026-12-09
+verified = 2026-12-10
 
 # One row per upstream ability. A row is covered when the port renders what PHP renders for the
 # inputs the PHP package documents; the README's "Differences from PHP" lists where the port goes
@@ -144,11 +144,30 @@ tests = [
   "crates/oxblade-directives/src/assets.rs::a_hot_file_points_at_the_development_server",
   "crates/oxblade-directives/src/assets.rs::mix_without_a_usable_manifest_fails_like_laravel",
   "crates/oxblade-directives/src/assets.rs::mix_reads_manifests_inside_the_public_directory_only",
+  "crates/oxblade-directives/src/assets.rs::mix_prints_a_scalar_manifest_entry_as_php_does",
+  "crates/oxblade-directives/src/assets.rs::mix_reads_small_regular_files_and_follows_links",
   "conformance/cases/html.json#mix-css",
   "conformance/cases/html.json#mix-js",
   "conformance/cases/html.json#mix-hot",
   "conformance/cases/html.json#mix-missing-entry-debug",
   "conformance/cases/html.json#mix-directory-without-manifest",
+  "conformance/cases/html.json#mix-directory-outside-public",
+  "conformance/cases/html.json#mix-entry-number",
+  "conformance/cases/html.json#mix-entry-true",
+  "conformance/cases/html.json#mix-entry-false",
+  "conformance/cases/html.json#mix-entry-array",
+]
+
+[[ability]]
+id = "directive.mix.tag"
+upstream = "@mix('…/app.css') prints a link, @mix('…/app.js') a script tag, by how the argument ends"
+status = "diverged"
+reason = "The tag follows the entry's path: @mix('/js/app.js', 'admin.css') prints a script tag, where PHP prints a link to a script because the whole expression ends in .css'."
+tests = [
+  "crates/oxblade-directives/tests/conformance.rs::html_directives_match_php",
+  "crates/oxblade-directives/src/assets.rs::mix_tag_prints_the_tag_of_the_entry_s_type",
+  "crates/oxblade-directives/src/precompiler.rs::mix_tags_take_the_package_s_name",
+  "conformance/cases/html.json#mix-tag-by-expression-suffix",
 ]
 
 [[ability]]
@@ -191,12 +210,13 @@ id = "directive.inline"
 upstream = "@inline('/js/manifest.js')"
 status = "diverged"
 core = true
-reason = "The comment above the content names the path without PHP's quotes, so the output differs by those two characters. The path may also be an expression and must stay inside the public directory, the file must be UTF-8 text of at most 32 MiB, and other extensions fail the render; PHP needs a literal, prints nothing for other extensions and runs PHP code in the file."
+reason = "The comment above the content names the path without PHP's quotes, so the output differs by those two characters. The path may also be an expression and must stay inside the public directory, the file must be a regular UTF-8 file of at most 32 MiB, and other extensions fail the render; PHP needs a literal, prints nothing for other extensions and runs PHP code in the file. On systems other than Linux a symbolic link swapped in between the path check and the open is not seen."
 tests = [
   "crates/oxblade-directives/tests/conformance.rs::html_directives_match_php",
   "crates/oxblade-directives/src/assets.rs::inline_wraps_the_file_for_its_type",
   "crates/oxblade-directives/src/assets.rs::inline_refuses_what_it_should_not_print",
   "crates/oxblade-directives/src/assets.rs::inline_refuses_content_it_cannot_print_safely",
+  "crates/oxblade-directives/src/assets.rs::inline_refuses_a_fifo_without_waiting_for_a_writer",
   "crates/oxblade-directives/src/assets.rs::the_comment_holds_a_path_that_can_only_be_a_comment",
   "conformance/cases/html.json#inline-js",
   "conformance/cases/html.json#inline-css",
@@ -214,11 +234,18 @@ tests = [
   "crates/oxblade-directives/src/fnmatch.rs::stars_questions_and_literals",
   "crates/oxblade-directives/src/fnmatch.rs::sets",
   "crates/oxblade-directives/src/fnmatch.rs::escapes_and_unclosed_sets_are_literal",
+  "crates/oxblade-directives/src/fnmatch.rs::classes_know_ascii_only_and_unknown_ones_fail_the_match",
+  "crates/oxblade-directives/src/fnmatch.rs::a_question_mark_matches_one_byte_as_in_the_c_locale",
+  "crates/oxblade-directives/src/fnmatch.rs::many_stars_stay_linear",
   "conformance/cases/routes.json#routeis-match",
   "conformance/cases/routes.json#routeis-star",
   "conformance/cases/routes.json#routeis-question-mark",
   "conformance/cases/routes.json#routeis-bracket-class",
+  "conformance/cases/routes.json#routeis-non-ascii-one-byte",
+  "conformance/cases/routes.json#routeis-non-ascii-two-bytes",
+  "conformance/cases/routes.json#routeis-non-ascii-class",
   "conformance/cases/routes.json#routeis-unnamed-route",
+  "conformance/cases/routes.json#routeis-unnamed-route-empty-pattern",
 ]
 
 [[ability]]
@@ -366,6 +393,12 @@ tests = [
   "crates/oxblade-directives/src/errors.rs::a_null_key_asks_for_any_message",
   "crates/oxblade-directives/src/errors.rs::a_list_of_keys_stands_for_its_items_and_a_star_for_any_text",
   "crates/oxblade-directives/src/errors.rs::the_engine_s_error_object_is_read_through_its_methods",
+  "crates/oxblade-directives/src/errors.rs::a_list_is_the_whole_list_of_keys",
+  "crates/oxblade-directives/src/errors.rs::no_error_bag_is_no_error",
+  "crates/oxblade-directives/tests/conformance.rs::haserror_reads_the_errors_a_form_flashed_to_the_session",
+  "conformance/cases/routes.json#haserror-list-then-field",
+  "conformance/cases/routes.json#haserror-list-with-null",
+  "conformance/cases/routes.json#haserror-spelling-after-a-letter",
   "conformance/cases/routes.json#haserror-field",
   "conformance/cases/routes.json#haserror-else",
   "conformance/cases/routes.json#haserror-leaves-message-alone",
@@ -416,4 +449,28 @@ core = true
 tests = [
   "crates/oxblade-directives/tests/conformance.rs::routes_match_php",
   "crates/oxblade-directives/tests/conformance.rs::the_provider_registers_every_directive",
+]
+
+[[ability]]
+id = "directive.in-echo"
+upstream = "a directive spelled inside an echo or in the arguments of another directive"
+status = "diverged"
+reason = "Blade compiles the directive it finds there: {{ \"@haserror('email')\" }} prints the PHP source it compiled the directive to, and with single quotes around it Blade leaves every directive after it as text. Here the text prints as written and the directives after it are compiled."
+tests = [
+  "crates/oxblade-directives/src/precompiler.rs::a_spelling_inside_an_echo_or_a_directive_s_arguments_is_never_taken",
+  "crates/oxblade-directives/tests/conformance.rs::routes_match_php",
+  "conformance/cases/routes.json#haserror-inside-an-echo",
+  "conformance/cases/routes.json#haserror-in-echo-then-compiled",
+  "conformance/cases/routes.json#haserror-inside-a-single-quoted-echo",
+  "conformance/cases/routes.json#directive-inside-another-directive-s-arguments",
+]
+
+[[ability]]
+id = "parser"
+upstream = "Appstract\\BladeDirectives\\Parser::multipleArgs() and Parser::stripQuotes()"
+status = "diverged"
+reason = "Compiler internals of the PHP package, which its directives use to split an expression on commas and to strip quotes; no template calls them. Here the arguments are Rust expressions, so the helpers have no counterpart."
+tests = [
+  "crates/oxblade-directives/src/precompiler.rs::mix_tags_take_the_package_s_name",
+  "crates/oxblade-directives/src/precompiler.rs::the_inline_echo_form_takes_the_package_s_name",
 ]

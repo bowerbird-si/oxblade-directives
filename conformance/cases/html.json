@@ -1,8 +1,13 @@
 {
   "cases": [
-    { "id": "mix-missing-manifest", "php": "A\n@mix('/js/app.js')\nB", "rust": "A\n@mix('/js/app.js')\nB", "data": {}, "public": { "manifest": false }, "rust_error": "Mix manifest not found" },
-    { "id": "mix-directory-outside-public", "php": "A\n@mix('/js/app.js', '../x')\nB", "rust": "A\n@mix('/js/app.js', '../x')\nB", "data": {}, "rust_error": "inside the public directory only", "difference": "mix-containment" },
-    { "id": "mix-directory-without-manifest", "php": "A\n@mix('/js/app.js', 'admin')\nB", "rust": "A\n@mix('/js/app.js', 'admin')\nB", "data": {}, "rust_error": "Mix manifest not found" },
+    { "id": "mix-missing-manifest", "php": "A\n@mix('/js/app.js')\nB", "rust": "A\n@mix('/js/app.js')\nB", "data": {}, "public": { "manifest": false }, "rust_error": "Mix manifest not found", "php_error": "Illuminate\\Foundation\\MixManifestNotFoundException" },
+    { "id": "mix-directory-outside-public", "php": "A\n@mix('/js/app.js', '../x')\nB", "rust": "A\n@mix('/js/app.js', '../x')\nB", "data": {}, "rust_error": "inside the public directory only", "php_error": "Illuminate\\Foundation\\MixManifestNotFoundException", "difference": "mix-containment" },
+    { "id": "mix-directory-without-manifest", "php": "A\n@mix('/js/app.js', 'admin')\nB", "rust": "A\n@mix('/js/app.js', 'admin')\nB", "data": {}, "rust_error": "Mix manifest not found", "php_error": "Illuminate\\Foundation\\MixManifestNotFoundException" },
+    { "id": "mix-entry-number", "php": "A\n@mix('/num.js', 'build.js')\nB", "rust": "A\n@mix('/num.js', 'build.js')\nB", "data": {}, "public": { "manifests": { "build.js": { "/num.js": 123 } } } },
+    { "id": "mix-entry-true", "php": "A\n@mix('/t.js', 'flags.js')\nB", "rust": "A\n@mix('/t.js', 'flags.js')\nB", "data": {}, "public": { "manifests": { "flags.js": { "/t.js": true, "/f.js": false } } } },
+    { "id": "mix-entry-false", "php": "A\n@mix('/f.js', 'flags.js')\nB", "rust": "A\n@mix('/f.js', 'flags.js')\nB", "data": {}, "public": { "manifests": { "flags.js": { "/t.js": true, "/f.js": false } } } },
+    { "id": "mix-entry-array", "php": "A\n@mix('/a.js', 'lists.js')\nB", "rust": "A\n@mix('/a.js', 'lists.js')\nB", "data": {}, "public": { "manifests": { "lists.js": { "/a.js": [1] } } }, "rust_error": "not a string", "php_error": "ErrorException" },
+    { "id": "mix-tag-by-expression-suffix", "php": "A\n@mix('/js/app.js', 'admin.css')\nB", "rust": "A\n@mix('/js/app.js', 'admin.css')\nB", "data": {}, "public": { "manifests": { "admin.css": { "/js/app.js": "/js/app.js?v=2" } } }, "rust_out": "A\n<script src=\"/admin.css/js/app.js?v=2\"></script>\nB", "difference": "mix-tag" },
     { "id": "mix-css", "php": "A\n@mix('/css/app.css')\nB", "rust": "A\n@mix('/css/app.css')\nB", "data": {} },
     { "id": "mix-js", "php": "A\n@mix('/js/app.js')\nB", "rust": "A\n@mix('/js/app.js')\nB", "data": {} },
     { "id": "mix-double-quoted", "php": "A\n@mix(\"/css/app.css\")\nB", "rust": "A\n@mix(\"/css/app.css\")\nB", "data": {} },
@@ -10,7 +15,7 @@
     { "id": "mix-spaces-after", "php": "A\n@mix('/css/app.css')  \nB", "rust": "A\n@mix('/css/app.css')  \nB", "data": {} },
     { "id": "mix-no-extension", "php": "A\n@mix('/js/app')\nB", "rust": "A\n@mix('/js/app')\nB", "data": {} },
     { "id": "mix-missing-entry", "php": "A\n@mix('/js/nope.js')\nB", "rust": "A\n@mix('/js/nope.js')\nB", "data": {} },
-    { "id": "mix-missing-entry-debug", "php": "A\n@mix('/js/nope.js')\nB", "rust": "A\n@mix('/js/nope.js')\nB", "data": {}, "public": { "app_debug": true }, "rust_error": "Unable to locate Mix file" },
+    { "id": "mix-missing-entry-debug", "php": "A\n@mix('/js/nope.js')\nB", "rust": "A\n@mix('/js/nope.js')\nB", "data": {}, "public": { "app_debug": true }, "rust_error": "Unable to locate Mix file", "php_error": "Illuminate\\Foundation\\MixFileNotFoundException" },
     { "id": "mix-hot", "php": "A\n@mix('/js/app.js')\nB", "rust": "A\n@mix('/js/app.js')\nB", "data": {}, "public": { "hot": "http://localhost:8080" } },
     { "id": "mix-hot-other-url", "php": "A\n@mix('/js/app.js')\nB", "rust": "A\n@mix('/js/app.js')\nB", "data": {}, "public": { "hot": "other" } },
     { "id": "mix-url", "php": "A\n@mix('/js/app.js')\nB", "rust": "A\n@mix('/js/app.js')\nB", "data": {}, "public": { "mix_url": "https://cdn.test" } },
@@ -24,7 +29,7 @@
     { "id": "style-block-spaces", "php": "A\n@style   \n x \n@endstyle  \nB", "rust": "A\n@style   \n x \n@endstyle  \nB", "data": {} },
     { "id": "style-block-end-of-file", "php": "A @style x @endstyle", "rust": "A @style x @endstyle", "data": {} },
     { "id": "style-core-directive", "php": "A\n@style(['a' => true])\nB", "rust": "A\n@style({a: true})\nB", "data": {}, "rust_error": "cannot be converted to a string", "difference": "style-replaces-core" },
-    { "id": "style-dynamic", "php": "A\n@style(asset('/css/app.css'))\nB", "rust": null, "difference": "evaluated-arguments", "data": {} },
+    { "id": "style-dynamic", "php": "A\n@style(asset('/css/app.css'))\nB", "rust": "A\n@style(asset('/css/app.css'))\nB", "data": {}, "route": "/checkout", "rust_out": "A\n<link rel=\"stylesheet\" href=\"http://localhost/css/app.css\">\nB", "difference": "evaluated-arguments" },
 
     { "id": "script-source", "php": "A\n@script('/js/app.js')\nB", "rust": "A\n@script('/js/app.js')\nB", "data": {} },
     { "id": "script-block", "php": "A\n@script\n alert('hi {{ $c }}')\n@endscript\nB", "rust": "A\n@script\n alert('hi {{ c }}')\n@endscript\nB", "data": { "c": "x" } },
@@ -41,7 +46,7 @@
     { "id": "inline-css", "php": "A\n@inline('/css/app.css')\nB", "rust": "A\n@inline('/css/app.css')\nB", "data": {}, "rust_out": "A\n<style>\n/* /css/app.css */\nbody{color:red}\n</style>\nB", "difference": "inline-comment" },
     { "id": "inline-html", "php": "A\n@inline('/views/head.html')\nB", "rust": "A\n@inline('/views/head.html')\nB", "data": {}, "rust_out": "A\n/* /views/head.html */\n<meta charset=\"utf-8\">\n\nB", "difference": "inline-comment" },
     { "id": "inline-other-extension", "php": "A\n@inline('/readme.txt')\nB", "rust": "A\n@inline('/readme.txt')\nB", "data": {}, "rust_error": "supports .html, .css and .js", "difference": "inline-extensions" },
-    { "id": "inline-missing-file", "php": "A\n@inline('/nope.js')\nB", "rust": "A\n@inline('/nope.js')\nB", "data": {}, "rust_error": "cannot read" },
+    { "id": "inline-missing-file", "php": "A\n@inline('/nope.js')\nB", "rust": "A\n@inline('/nope.js')\nB", "data": {}, "rust_error": "cannot read", "php_error": "ErrorException" },
     { "id": "inline-dynamic", "php": "A\n@inline($p)\nB", "rust": "A\n@inline(p)\nB", "data": { "p": "/js/app.js" }, "rust_out": "A\n<script>\n/* /js/app.js */\nconsole.log(\"app\");\n</script>\nB", "difference": "evaluated-arguments" },
     { "id": "inline-outside-public", "php": "A\n@inline('../public/js/app.js')\nB", "rust": "A\n@inline('../public/js/app.js')\nB", "data": {}, "rust_error": "inside the public directory only", "difference": "inline-containment" }
   ]

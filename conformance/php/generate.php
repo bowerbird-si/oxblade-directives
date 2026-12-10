@@ -146,7 +146,8 @@ function render(Application $app, ?HttpKernel $http, array $case): array
     } elseif (isset($case['route'])) {
         $path = '/cases/' . $case['id'];
         $route = Route::get($path, $attempt);
-        $name = $case['route_name'] ?? 'webshop.checkout';
+        // `unnamed` gives the route no name; `route_name` is another name than the usual one.
+        $name = ($case['unnamed'] ?? false) ? null : ($case['route_name'] ?? 'webshop.checkout');
         if ($name !== null) {
             $route->name($name);
         }
@@ -219,6 +220,18 @@ function apply_public(array $settings): void
     if (isset($settings['hot'])) {
         file_put_contents(PUBLIC_DIR . '/hot', $settings['hot'] . "\n");
     }
+    // Laravel's Mix class caches each manifest by its path: a case whose entries are its own
+    // reads the manifest of the directory it names.
+    foreach ($settings['manifests'] ?? [] as $directory => $entries) {
+        if (basename($directory) !== $directory) {
+            throw new InvalidArgumentException("manifests: {$directory} is not a plain name");
+        }
+        @mkdir(PUBLIC_DIR . '/' . $directory, 0755, true);
+        file_put_contents(
+            PUBLIC_DIR . "/{$directory}/mix-manifest.json",
+            json_encode($entries, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n",
+        );
+    }
     config([
         'app.debug' => $settings['app_debug'] ?? false,
         'app.mix_url' => $settings['mix_url'] ?? '',
@@ -228,6 +241,11 @@ function apply_public(array $settings): void
 
 function restore_public(): void
 {
+    foreach (glob(PUBLIC_DIR . '/*/mix-manifest.json') ?: [] as $file) {
+        @unlink($file);
+        @rmdir(dirname($file));
+    }
+
     apply_public([]);
 }
 
