@@ -1,6 +1,6 @@
 # Getting started
 
-This page shows how to add oxblade-directives to a standalone oxblade environment or to a Laravel for Rust application, and how to configure the directives that read files.
+Install oxblade-directives in a standalone oxblade environment or Laravel for Rust app and configure asset directories.
 
 Add the crate:
 

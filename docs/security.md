@@ -1,6 +1,6 @@
 # Security
 
-The directives turn view data into HTML, and three of them read files or configuration. This page says what the package enforces and what the application is still responsible for.
+Escaping rules, public-directory confinement for `@mix`/`@inline` and application responsibilities in oxblade-directives.
 
 ## Trust boundaries
 

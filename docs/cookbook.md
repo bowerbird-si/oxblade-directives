@@ -1,6 +1,6 @@
 # Cookbook
 
-Complete recipes for the jobs these directives solve in a Laravel for Rust application: a profile page, versioned and inline assets, and a checkout page with validation errors and one script per page.
+Tested oxblade-directives recipes for profile conditionals, Mix and inline assets, and checkout forms with one-time scripts.
 
 The recipes assume the package is [installed and its provider registered](getting-started.md#in-a-laravel-for-rust-application). [The test file](../crates/oxblade-directives/tests/cookbook.rs) renders every page here and compares its output, so the templates and the output stay true.
 

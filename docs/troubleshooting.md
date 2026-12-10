@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Each entry names a symptom, its cause and the fix. The messages are the ones the render fails with; a Laravel for Rust application shows them on the error page when `app.debug` is on.
+Diagnose missing bindings, `@mix` and `@inline` public-directory errors, `@window` identifiers and Blade newline rules.
 
 ## `undefined variable or constant 'flag'`
 
@@ -18,7 +18,21 @@ Each entry names a symptom, its cause and the fix. The messages are the ones the
 
 **Cause.** The directives were registered with `register` on a standalone oxblade environment, which sets no public directory.
 
-**Fix.** Pass one: `register_with(builder, &Assets::new().public_dir("public"))`. In a Laravel for Rust application the provider takes the directory from the application.
+**Fix.** Pass one with `register_with`:
+
+```rust
+use oxblade::engine::Environment;
+use oxblade::loader::MemoryLoader;
+use oxblade_directives::{Assets, register_with};
+
+let env = register_with(
+    Environment::builder(MemoryLoader::new()),
+    &Assets::new().public_dir("public"),
+)?
+.build();
+```
+
+In a Laravel for Rust application the provider takes the directory from the application.
 
 ## `Mix manifest not found at: …`, `Mix manifest is not a regular file at: …` or `Mix manifest is too large at: …`
 

@@ -1,6 +1,6 @@
 # Directives
 
-This page lists every directive of [`appstract/laravel-blade-directives`](https://github.com/appstract/laravel-blade-directives) as oxblade renders it, with the expression it takes and the HTML it prints.
+Reference for all 46 Blade directives ported from `appstract/laravel-blade-directives`, with syntax and rendered HTML.
 
 The examples assume the directives are [registered](getting-started.md). Values in examples come from the view's data. Where a directive prints a value, a plain value is HTML-escaped and HTML the application marks as trusted (`oxblade::Html`) passes as it is.
 

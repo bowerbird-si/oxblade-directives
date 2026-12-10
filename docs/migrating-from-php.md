@@ -1,10 +1,28 @@
 # Migrating from PHP
 
-This page shows each directive of [`appstract/laravel-blade-directives`](https://github.com/appstract/laravel-blade-directives) next to its form for oxblade, for views that move from a PHP Laravel application to Laravel for Rust.
+Maps every `appstract/laravel-blade-directives` tag and expression form to oxblade-directives in Laravel for Rust.
 
 The directives keep their names and their output. What changes is the code between the parentheses: PHP expressions become Rust expressions, `$variable` becomes `variable`, and an array literal `['a' => 1]` becomes a map literal `{a: 1}`. `oxblade migrate` rewrites a view's expressions; the table shows what to expect for each directive. Install the package as [Getting started](getting-started.md) describes, then replace the PHP package's provider with `BladeDirectivesServiceProvider`.
 
 ## Conditions
+
+Side by side, PHP Blade directive blocks keep the same names while dropping `$` and using map literals:
+
+```blade
+{{-- PHP Blade (appstract/laravel-blade-directives) --}}
+@istrue($member)
+    @window('settings', ['locale' => $locale])
+    <div @dataAttributes(['role' => 'member'])>@fas('check')</div>
+@endistrue
+```
+
+```blade
+{{-- oxblade (oxblade-directives) --}}
+@istrue(member)
+    @window('settings', {locale: locale})
+    <div @dataAttributes({role: 'member'})>@fas('check')</div>
+@endistrue
+```
 
 | PHP | oxblade |
 | --- | --- |
