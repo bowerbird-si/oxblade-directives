@@ -197,7 +197,7 @@ id = "directive.window"
 upstream = "@window('name', ['key' => 'value'])"
 status = "diverged"
 core = true
-reason = "Every value is written as JSON, where PHP prints a string or a boolean unquoted; a map with several entries works, where PHP fails to parse it; `<` and `>` are escaped so a value cannot close the script element; and an object with a `__proto__` key goes through JSON.parse, so the key stays an own property."
+reason = "Every value is written as JSON, where PHP prints a string or a boolean unquoted; a map with several entries works, where PHP fails to parse it; `<` and `>` are escaped so a value cannot close the script element; and an object with a `__proto__` key has that key written in brackets, so it stays an own property."
 tests = [
   "crates/oxblade-directives/tests/conformance.rs::html_directives_match_php",
   "conformance/cases/html.json#window-array",
@@ -218,6 +218,7 @@ tests = [
   "crates/oxblade-directives/src/assets.rs::inline_refuses_what_it_should_not_print",
   "crates/oxblade-directives/src/assets.rs::inline_refuses_content_it_cannot_print_safely",
   "crates/oxblade-directives/src/assets.rs::inline_refuses_a_fifo_without_waiting_for_a_writer",
+  "crates/oxblade-directives/src/assets.rs::the_open_file_is_checked_by_its_own_name",
   "crates/oxblade-directives/src/assets.rs::the_comment_holds_a_path_that_can_only_be_a_comment",
   "conformance/cases/html.json#inline-js",
   "conformance/cases/html.json#inline-css",
@@ -461,6 +462,7 @@ tests = [
   "crates/oxblade-directives/src/precompiler.rs::a_spelling_inside_an_echo_or_a_directive_s_arguments_is_never_taken",
   "crates/oxblade-directives/src/precompiler.rs::a_component_tag_s_attributes_are_the_engine_s",
   "crates/oxblade-directives/tests/components.rs::a_directive_inside_a_component_tag_s_attributes_is_data",
+  "crates/oxblade-directives/tests/components.rs::the_precompiler_reads_the_same_component_tags_as_the_engine",
   "crates/oxblade-directives/tests/conformance.rs::routes_match_php",
   "conformance/cases/routes.json#haserror-inside-an-echo",
   "conformance/cases/routes.json#haserror-in-echo-then-compiled",

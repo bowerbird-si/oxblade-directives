@@ -239,10 +239,7 @@ pub(crate) fn inline_from(public: &Path, path: &str) -> Result<String> {
     }
     // A link inside the public directory is followed, and the file it leads to must have the
     // extension too.
-    if !matches!(
-        resolved.extension().and_then(|extension| extension.to_str()),
-        Some("html" | "css" | "js")
-    ) {
+    if !inline_extension(&resolved) {
         return Err(reject("supports .html, .css and .js files only"));
     }
     // Opening a FIFO or a device waits for a peer, so the type is checked before the open too.
@@ -253,14 +250,26 @@ pub(crate) fn inline_from(public: &Path, path: &str) -> Result<String> {
     {
         return Err(reject("reads regular files only"));
     }
-    let file = open_regular(&resolved).map_err(|_| reject("cannot read the file"))?;
+    let file = open_regular(&resolved, true).map_err(|_| reject("cannot read the file"))?;
     let metadata = file.metadata().map_err(|_| reject("cannot read the file"))?;
     if !metadata.file_type().is_file() {
         return Err(reject("reads regular files only"));
     }
-    // Between the check above and this open a directory could have been replaced by a link.
-    if opened_outside(&file, &root) {
-        return Err(outside());
+    // Between the checks and the open a file or a directory could have been replaced by a
+    // link. On Unix a link at the path itself is not opened; where the system shows the open
+    // file's own name, that name must lie inside the public directory and have the extension.
+    match opened_path(&file) {
+        Some(name) => {
+            if !name.starts_with(&root) {
+                return Err(outside());
+            }
+            if !inline_extension(&name) {
+                return Err(reject("supports .html, .css and .js files only"));
+            }
+        }
+        // Linux shows the name of every open file; without it nothing is read.
+        None if cfg!(target_os = "linux") => return Err(outside()),
+        None => {}
     }
     let content = read_text(file, metadata.len(), MAX_INLINE_BYTES).map_err(|error| {
         reject(match error {
@@ -305,21 +314,27 @@ impl fmt::Display for ReadError {
 }
 
 /// Opens a file for reading without waiting: on Unix a FIFO or a device opens at once instead
-/// of waiting for a peer, and the caller tells its type from the handle.
-fn open_regular(path: &Path) -> io::Result<File> {
+/// of waiting for a peer, and the caller tells its type from the handle. With `nofollow`, a
+/// link at the path itself is not opened, on Unix.
+fn open_regular(path: &Path, nofollow: bool) -> io::Result<File> {
     let mut options = OpenOptions::new();
     options.read(true);
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(libc::O_NONBLOCK);
+        let mut flags = libc::O_NONBLOCK;
+        if nofollow {
+            flags |= libc::O_NOFOLLOW;
+        }
+        options.custom_flags(flags);
     }
+    let _ = nofollow;
     options.open(path)
 }
 
 /// Reads a regular file of at most `limit` bytes of UTF-8 text, whole.
 fn read_regular(path: &Path, limit: u64) -> std::result::Result<String, ReadError> {
-    let file = open_regular(path).map_err(|error| {
+    let file = open_regular(path, false).map_err(|error| {
         if error.kind() == io::ErrorKind::NotFound {
             ReadError::NotFound
         } else {
@@ -349,24 +364,29 @@ fn read_text(file: File, len: u64, limit: u64) -> std::result::Result<String, Re
     String::from_utf8(bytes).map_err(|_| ReadError::NotUtf8)
 }
 
-/// Whether the file behind an open handle lives outside `root`.
+/// The name of the file behind an open handle, as the system shows it.
 ///
 /// On Linux the handle itself is resolved, so a link swapped in after the path check is seen.
-/// Elsewhere the path check before the open is all there is.
-fn opened_outside(file: &File, root: &Path) -> bool {
+/// Elsewhere the system shows no such name.
+fn opened_path(file: &File) -> Option<PathBuf> {
     #[cfg(target_os = "linux")]
     {
         use std::os::unix::io::AsRawFd;
-        match fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd())) {
-            Ok(target) => !target.starts_with(root),
-            Err(_) => true,
-        }
+        fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd())).ok()
     }
     #[cfg(not(target_os = "linux"))]
     {
-        let _ = (file, root);
-        false
+        let _ = file;
+        None
     }
+}
+
+/// Whether a file is one `@inline` prints: an `.html`, `.css` or `.js` file.
+fn inline_extension(path: &Path) -> bool {
+    matches!(
+        path.extension().and_then(|extension| extension.to_str()),
+        Some("html" | "css" | "js")
+    )
 }
 
 /// The path as `@inline` names it in its comment: every byte outside the URL-unreserved
@@ -693,6 +713,21 @@ mod tests {
             result,
             Err("@inline reads regular files only: /pipe.js".to_owned())
         );
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn the_open_file_is_checked_by_its_own_name() {
+        use super::{open_regular, opened_path};
+        let (dir, _assets) = public(&[("a.js", "x"), ("notes.txt", "x")]);
+        let link = dir.path().join("preview.js");
+        std::os::unix::fs::symlink(dir.path().join("notes.txt"), &link).unwrap();
+        // Through a link, the open file's name is the file the link leads to.
+        let followed = open_regular(&link, false).unwrap();
+        assert_eq!(opened_path(&followed), Some(dir.path().join("notes.txt")));
+        // `@inline` opens without following a link at the path itself.
+        assert!(open_regular(&link, true).is_err());
+        assert!(open_regular(&dir.path().join("a.js"), true).is_ok());
     }
 
     #[test]

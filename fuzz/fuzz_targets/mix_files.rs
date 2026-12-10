@@ -38,7 +38,14 @@ fuzz_target!(|input: &[u8]| {
     let Ok(url) = oxblade_directives::__private::mix(&public, &path, &directory) else {
         return;
     };
-    let slashes = |path: &str| format!("/{}", path.trim_start_matches('/'));
+    // Laravel adds the slash only to a path that starts without one.
+    let slashes = |path: &str| {
+        if path.starts_with('/') {
+            path.to_owned()
+        } else {
+            format!("/{path}")
+        }
+    };
     if !hot.is_empty() {
         // A `hot` file points every entry at the development server.
         assert!(

@@ -35,7 +35,7 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
   how its argument ends.
 - A directive spelled inside an echo, in another directive's arguments or in a component tag's
   attributes is text, where Blade compiled the first two.
-- An object with a `__proto__` key passed to `@window` is written through `JSON.parse`, so the
+- An object with a `__proto__` key passed to `@window` has that key written in brackets, so the
   key stays an own property instead of becoming the object's prototype.
 - `@style` replaces oxblade's conditional `style` attribute; `@pushonce('stack:group')` takes both
   parts in one argument.

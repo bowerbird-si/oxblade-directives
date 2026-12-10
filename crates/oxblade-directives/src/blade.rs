@@ -295,20 +295,16 @@ fn window(args: &[Value<'_>]) -> Result<String> {
     let encoded = json(value, Some(JsonFlags::HEX_TAG), None)
         .map_err(|error| fault(format!("@window cannot encode its value: {error}")))?;
     // JavaScript reads a `__proto__` key of an object literal as the object's prototype, not as
-    // one of its properties. Parsed from JSON text, the key stays what the data has: a property.
-    let literal = if encoded.contains(PROTO_KEY) {
-        let text = serde_json::to_string(&encoded)
-            .map_err(|error| fault(format!("@window cannot encode its value: {error}")))?;
-        format!("JSON.parse({text})")
-    } else {
-        encoded
-    };
+    // one of its properties. Written in brackets it is a computed key, and stays what the data
+    // has: a property.
+    let literal = encoded.replace(PROTO_KEY, COMPUTED_PROTO_KEY);
     Ok(format!("<script>\nwindow.{name} = {literal};\n</script>"))
 }
 
-/// The JSON spelling of the key JavaScript reads as an object literal's prototype.
-const PROTO_KEY: &str = "\"__proto__\"";
-
+/// How the encoder writes a `__proto__` key, and how JavaScript takes it as an ordinary,
+/// computed key instead of the object literal's prototype.
+const PROTO_KEY: &str = "\"__proto__\":";
+const COMPUTED_PROTO_KEY: &str = "[\"__proto__\"]:";
 /// Whether a value can be the left side of `window.NAME = …`: a JavaScript identifier.
 pub(crate) fn window_name(name: &str) -> bool {
     let mut bytes = name.bytes();

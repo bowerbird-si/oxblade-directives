@@ -139,8 +139,8 @@ which is not JavaScript; here every value is JSON, with `true` and `false`. PHP 
 array with more than one element, because it splits the arguments on every comma; here the arguments
 are parsed as expressions. `<` and `>` are escaped as `\u003C` and `\u003E` so a value cannot close
 the `<script>` element, and the name must be a JavaScript identifier. An object with a `__proto__`
-key is written through `JSON.parse`, so `__proto__` stays an own property instead of becoming the
-object's prototype.
+key has that key written in brackets, `["__proto__"]`, so `__proto__` stays an own property
+instead of becoming the object's prototype.
 
 **`@inline` reads any path inside the public directory.** PHP only accepts a string literal, prints
 nothing for other extensions than `.html`, `.css` and `.js`, and runs PHP code in the file. Here
@@ -198,7 +198,7 @@ and `''` match. `@haserror` reads the validation errors of the request. See the 
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-66 tests · 225 PHP fixtures · 7 fuzz targets (counted by `kit readme`)
+68 tests · 225 PHP fixtures · 7 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

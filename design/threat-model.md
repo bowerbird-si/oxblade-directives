@@ -25,7 +25,7 @@ This document describes the security boundaries, threats, and mitigations for `o
 - **Mitigation:**
   - Every plain value goes through oxblade's `e()` before it reaches HTML; only a value the application marked as `oxblade::Html` passes unchanged.
   - `@dataAttributes` accepts a key only as an attribute name: non-empty, printable ASCII without a quote, `<`, `>`, `/`, `=`, `&`, a backtick or `*`. The value is escaped.
-  - `@window` writes JSON with `<` and `>` escaped, so no value can close the `<script>` element; the name must be a JavaScript identifier.
+  - `@window` writes JSON with `<` and `>` escaped, so no value can close the `<script>` element; the name must be a JavaScript identifier, and a `__proto__` key is written in brackets, so it stays an own property.
   - `@inline` percent-encodes the path it prints in its comment, so a path cannot end the comment or open markup.
   - Checked by the `escaping` conformance cases, the `window-*` cases, `data_attribute_name` and the `data_attributes` fuzz target.
 
@@ -34,7 +34,7 @@ This document describes the security boundaries, threats, and mitigations for `o
 - **Risk:** PHP's `@inline` runs `include public_path($path)` with any literal: `../.env` prints a secret, and a `.php` file is executed.
 - **Mitigation:**
   - The path may hold plain names only: no `..`, no root, no NUL byte.
-  - The target is resolved with `canonicalize` and must stay under the resolved public directory; on Linux the open handle is resolved again through `/proc/self/fd`, so a link swapped in after the check is seen too.
+  - The target is resolved with `canonicalize` and must stay under the resolved public directory, and the resolved file must have the extension. On Linux the open handle is resolved again through `/proc/self/fd`: its name must lie under the public directory and have the extension too, so a link swapped in after the checks is seen. On Unix a link at the path itself is not opened.
   - It must be a regular file. The extension is checked before anything is opened, the type before the open, because opening a FIFO waits for a writer, and again on the open handle: the file is opened without waiting on Unix, so a FIFO swapped in between cannot block. At most 32 MiB, checked before the read and again on the bytes read, and valid UTF-8.
   - Only `.html`, `.css` and `.js` files are printed; nothing is executed.
   - Checked by `inline_refuses_what_it_should_not_print`, `inline_refuses_a_fifo_without_waiting_for_a_writer`, `inline_refuses_content_it_cannot_print_safely`, the `inline-*` conformance cases and the `inline` fuzz target.

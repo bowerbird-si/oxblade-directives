@@ -14,10 +14,11 @@ is code, but a typo or a copied snippet should not print a file from outside the
 
 1. `@inline` accepts a path of plain names only. Nothing is opened before the target resolves,
    through symbolic links, under the resolved public directory; the file is read by that
-   resolved name, which must have an `.html`, `.css` or `.js` extension too, and on Linux the
-   open handle is checked again through `/proc/self/fd`. The file must be a regular UTF-8 file
-   of at most 32 MiB. It is opened without waiting on Unix, so a FIFO swapped in between the
-   check and the open cannot block the render.
+   resolved name, which must have an `.html`, `.css` or `.js` extension too. On Unix a link at
+   the path itself is not opened, and on Linux the open file's own name is checked again
+   through `/proc/self/fd`: inside the public directory, with the extension. The file must be a
+   regular UTF-8 file of at most 32 MiB, opened without waiting, so a FIFO swapped in between
+   the check and the open cannot block the render.
 2. Its comment names the path with a leading slash and percent-encoded, without PHP's quotes.
 3. `@mix` follows Laravel 13.45's `Mix` class exactly, for a directory of plain names only: `hot`
    wins over the manifest, `app.mix_url` prefixes the result, a missing entry is the path itself
