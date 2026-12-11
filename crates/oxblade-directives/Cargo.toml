@@ -21,9 +21,9 @@ laravel = ["dep:laravel-rust", "dep:oxblade-laravel"]
 __private = []
 
 [dependencies]
-laravel-rust = { version = "0.2", default-features = false, optional = true }
-oxblade = "0.5.1"
-oxblade-laravel = { version = "0.5.1", optional = true }
+laravel-rust = { version = "0.3", default-features = false, optional = true }
+oxblade = "0.6"
+oxblade-laravel = { version = "0.6", optional = true }
 serde_json = "1"
 
 [target.'cfg(unix)'.dependencies]

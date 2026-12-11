@@ -2,8 +2,8 @@
 # docs/index.md. Keep the claims in step with the README.
 
 tagline = "Handy extra Blade directives for oxblade: @istrue, @routeis, @mix, @pushonce, @fa and more."
-lead = "A Rust port of appstract/laravel-blade-directives for oxblade and Laravel for Rust: the same 46 directive names and the same output, with Rust expressions in place of PHP's. Output is checked against 204 fixtures that PHP itself generates, and every deliberate difference is documented."
-install = "cargo add oxblade-directives"
+lead = "A Rust port of appstract/laravel-blade-directives for oxblade 0.6 and Laravel for Rust 0.3: the same 46 directive names and the same output, with Rust expressions in place of PHP's. Output is checked against 204 fixtures that PHP itself generates, and every deliberate difference is documented."
+install = "cargo add oxblade-directives@0.2"
 
 [[feature]]
 title = "The PHP package's directives"

@@ -6,6 +6,40 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
+Requires `oxblade` 0.6, `oxblade-laravel` 0.6, and `laravel-rust` 0.3 (was `oxblade` 0.5,
+`oxblade-laravel` 0.5, and `laravel-rust` 0.2).
+
+### Changed
+
+- **Breaking:** requires `oxblade` 0.6 (was 0.5.1), `oxblade-laravel` 0.6 (was 0.5.1), and
+  `laravel-rust` 0.3 (was 0.2).
+
+### Migration from 0.1
+
+Update `oxblade`, `oxblade-directives`, and (with the `laravel` feature) `laravel-rust` and
+`oxblade-laravel` together. No changes are needed to directive registration or templates.
+
+Before:
+
+```toml
+[dependencies]
+oxblade = "0.5"
+oxblade-directives = "0.1"
+```
+
+After:
+
+```toml
+[dependencies]
+oxblade = "0.6"
+oxblade-directives = "0.2"
+```
+
+With the `laravel` feature, bump `laravel-rust` to `"0.3"`, `oxblade-laravel` to `"0.6"`, and
+`oxblade-directives` to `{ version = "0.2", features = ["laravel"] }`.
+
 ## [0.1.0] - 2026-12-10
 
 ### Added

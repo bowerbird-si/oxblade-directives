@@ -6,7 +6,7 @@ Add the crate:
 
 ```toml
 [dependencies]
-oxblade-directives = "0.1"
+oxblade-directives = "0.2"
 ```
 
 ## Directives on their own
@@ -36,7 +36,7 @@ Enable the `laravel` feature and add the package's provider next to the Blade pr
 
 ```toml
 [dependencies]
-oxblade-directives = { version = "0.1", features = ["laravel"] }
+oxblade-directives = { version = "0.2", features = ["laravel"] }
 ```
 
 ```rust
