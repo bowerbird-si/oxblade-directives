@@ -60,7 +60,7 @@ In a Laravel for Rust application the provider takes the directory from the appl
 
 ## `@mix reads manifests inside the public directory only: …`
 
-**Cause.** The second argument of `@mix`, the manifest directory, contains `..`, a root path, or another non-relative segment. This crate only reads manifests from plain relative subdirectories inside the public directory.
+**Cause.** After stripping leading `/`, the second argument of `@mix` (the manifest directory) still contains `..`, `.`, or another non-normal path component (such as a platform prefix). This crate accepts only plain subdirectory names inside the public directory.
 
 **Fix.** Pass a directory of plain names under the public directory, such as `@mix('/js/app.js', 'admin')`, or none for the public directory itself.
 
