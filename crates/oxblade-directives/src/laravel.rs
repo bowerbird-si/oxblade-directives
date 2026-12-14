@@ -17,6 +17,10 @@ use crate::{Assets, blade};
 /// providers boot, and only its `mix_url` and `mix_hot_proxy_url` are read. A registration that
 /// fails stops the application's boot with its error.
 ///
+/// With the `icons` feature, store a `std::sync::Arc<oxblade_icons::Icons>` in the
+/// application configuration to render decorative SVGs for `@fa` and the other
+/// icon directives. Without that setting they render icon-font tags.
+///
 /// ```no_run
 /// use laravel::foundation::Application;
 /// use oxblade_directives::BladeDirectivesServiceProvider;
@@ -47,7 +51,12 @@ impl ServiceProvider for BladeDirectivesServiceProvider {
         // The callback runs when the Blade provider boots, with the application's final
         // configuration.
         try_register_blade_extensions(config, |blade, config| {
-            blade::register_with(blade, &assets_from(config))
+            let assets = assets_from(config);
+            #[cfg(feature = "icons")]
+            if let Some(icons) = config.get::<std::sync::Arc<oxblade_icons::Icons>>() {
+                return blade::register_with_icons(blade, &assets, icons.clone());
+            }
+            blade::register_with(blade, &assets)
         });
     }
 }

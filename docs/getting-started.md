@@ -6,7 +6,7 @@ Add the crate:
 
 ```toml
 [dependencies]
-oxblade-directives = "0.2"
+oxblade-directives = "0.3"
 ```
 
 ## Directives on their own
@@ -36,7 +36,7 @@ Enable the `laravel` feature and add the package's provider next to the Blade pr
 
 ```toml
 [dependencies]
-oxblade-directives = { version = "0.2", features = ["laravel"] }
+oxblade-directives = { version = "0.3", features = ["laravel"] }
 ```
 
 ```rust
@@ -59,6 +59,46 @@ use oxblade_directives::Assets;
 
 config.set(Assets::new().mix_url("https://cdn.example.com"));
 ```
+
+## Inline SVG icons
+
+The icon directives render icon-font tags by default. To opt into inline SVGs, enable the
+`icons` Cargo feature and configure an [oxblade-icons](https://oss.bowerbird.si/oxblade-icons/) registry.
+
+```toml
+[dependencies]
+oxblade = "0.6"
+oxblade-directives = { version = "0.3", features = ["icons"] }
+oxblade-icons = { version = "0.5", default-features = false }
+```
+
+Register your icon sets by prefix. This example registers one application-owned SVG for `@fa`
+and `@fas`. In your application, you can also register sets from icon data crates.
+
+```rust
+use std::sync::Arc;
+use oxblade::{engine::Environment, loader::MemoryLoader};
+use oxblade_directives::{Assets, register_with_icons};
+use oxblade_icons::{IconSet, Icons};
+
+let icons = Arc::new(Icons::builder()
+    .set(IconSet::from_static("solid", "fas", &[("check", "<svg></svg>")]))
+    .build()?);
+let blade = register_with_icons(
+    Environment::builder(MemoryLoader::new()), &Assets::new(), icons,
+)?.build();
+let html = blade.render_str("@fa('check', 'status-icon')", Default::default())?;
+```
+
+For Laravel, enable both `laravel` and `icons`, add the providers shown above, and place the
+same `Arc<Icons>` in the application configuration using `with_config`.
+
+```rust
+.with_config(move |config, _| { config.set(Arc::clone(&icons)); })
+```
+
+With a registry configured, missing or invalid icons produce an oxblade render error. See the
+[directive reference](directives.md#svg-icon-prefixes) for the full prefix table and accessibility behavior.
 
 ## What `@mix` reads
 

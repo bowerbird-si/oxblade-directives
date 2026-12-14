@@ -55,7 +55,7 @@ A variable that the view doesn't receive fails the render here, where `@istrue($
 | `@inline('/js/analytics.js')` | `@inline('/js/analytics.js')` |
 | `@inline($path)` | `@inline(path)`: works here; PHP printed nothing |
 
-`@style([...])`, Laravel's conditional `style` attribute, is replaced by this package in PHP and here alike. `@window` always writes JSON: a string value becomes `"abc"` where PHP printed `abc`. `@inline` reads the file as text and only from inside the public directory.
+`@style([...])`, Laravel's conditional `style` attribute, is replaced by this package in PHP and here alike. `@window` writes JSON values, including quoted strings. `@inline` reads the file as text and only from inside the public directory.
 
 ## Layout, text and markup
 
@@ -69,10 +69,10 @@ A variable that the view doesn't receive fails the render here, where `@istrue($
 | `@dataAttributes(['testing' => 123])` | `@dataAttributes({testing: 123})` |
 | `@count([1, 2, 3])` | `@count([1, 2, 3])` |
 | `@count($items)` | `@count(items)`: works here; PHP failed |
-| `@nl2br($notes)` | `@nl2br(notes)`; the input is escaped here, where PHP printed it raw |
+| `@nl2br($notes)` | `@nl2br(notes)` escapes the input |
 | `@snake('fooBar')` | `@snake('fooBar')` |
 | `@snake($name)` | `@snake(name)`: converts here; PHP printed the name unchanged |
 | `@kebab('fooBar')`, `@camel('foo_bar')` | the same |
 | `@dump($user)`, `@dd($user)` | the same names, with oxblade's own output |
 
-A nested `@repeat` works here, and `iteration` doesn't exist after the loop. Printed values are HTML-escaped here, where the PHP package printed them raw. [Directives](directives.md) shows each directive's output, and the [README](https://github.com/bowerbird-si/oxblade-directives#differences-from-php) lists every difference with its reason.
+A nested `@repeat` works here, and `iteration` doesn't exist after the loop. The directives HTML-escape the plain values they print. [Directives](directives.md) shows each directive's output, and the [README](https://github.com/bowerbird-si/oxblade-directives#differences-from-php) lists every difference with its reason.

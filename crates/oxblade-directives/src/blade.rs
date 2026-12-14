@@ -18,6 +18,9 @@ use oxblade::{
     value::{Arg, Value},
 };
 
+#[cfg(feature = "icons")]
+use oxblade_icons::{Attributes, Icons};
+
 use crate::{
     assets::Assets,
     conditions, errors,
@@ -39,6 +42,52 @@ pub fn register_with<L: Loader>(
     blade: EnvironmentBuilder<L>,
     assets: &Assets,
 ) -> Result<EnvironmentBuilder<L>> {
+    register_configured(
+        blade,
+        assets,
+        #[cfg(feature = "icons")]
+        None,
+    )
+}
+
+/// Registers every directive and renders the icon directives as decorative inline SVGs.
+///
+/// Supply an oxblade-icons registry with the prefixes used by your templates. For example,
+/// PHP's `@fa('check')` looks up `fas-check`. The registry's sources must be trusted and
+/// provide stable lookups. Missing icons fail the render even if the registry has a fallback.
+///
+/// ```
+/// use std::sync::Arc;
+/// use oxblade::{engine::Environment, loader::MemoryLoader};
+/// use oxblade_directives::{Assets, register_with_icons};
+/// use oxblade_icons::{IconSet, Icons};
+///
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// let icons = Icons::builder()
+///     .set(IconSet::from_static("solid", "fas", &[("check", "<svg></svg>")]))
+///     .build()?;
+/// let blade = register_with_icons(
+///     Environment::builder(MemoryLoader::new()), &Assets::new(), Arc::new(icons),
+/// )?.build();
+/// let html = blade.render_str("@fa('check', 'status-icon')", Default::default())?;
+/// assert!(html.contains("class=\"status-icon\""));
+/// # Ok(())
+/// # }
+/// ```
+#[cfg(feature = "icons")]
+pub fn register_with_icons<L: Loader>(
+    blade: EnvironmentBuilder<L>,
+    assets: &Assets,
+    icons: Arc<Icons>,
+) -> Result<EnvironmentBuilder<L>> {
+    register_configured(blade, assets, Some(icons))
+}
+
+fn register_configured<L: Loader>(
+    blade: EnvironmentBuilder<L>,
+    assets: &Assets,
+    #[cfg(feature = "icons")] icons: Option<Arc<Icons>>,
+) -> Result<EnvironmentBuilder<L>> {
     let assets = Arc::new(assets.clone());
     let blade = blade.precompiler_with_context(|source, context| {
         // The tags of a registered namespace are component tags, whose attributes the engine
@@ -51,7 +100,12 @@ pub fn register_with<L: Loader>(
     let blade = errors::register(blade);
     let blade = templates(blade)?;
     let blade = printing(blade, &assets)?;
-    let blade = tags(blade, &assets)?;
+    let blade = tags(
+        blade,
+        &assets,
+        #[cfg(feature = "icons")]
+        icons,
+    )?;
     let blade = blade.helper_with_signature(
         "directives::echo",
         php_echo(),
@@ -147,7 +201,11 @@ fn printing<L: Loader>(blade: EnvironmentBuilder<L>, assets: &Assets) -> Result<
 }
 
 /// The directives whose output ends in HTML, so the newline after them stays.
-fn tags<L: Loader>(blade: EnvironmentBuilder<L>, assets: &Assets) -> Result<EnvironmentBuilder<L>> {
+fn tags<L: Loader>(
+    blade: EnvironmentBuilder<L>,
+    assets: &Assets,
+    #[cfg(feature = "icons")] icons: Option<Arc<Icons>>,
+) -> Result<EnvironmentBuilder<L>> {
     let assets = Arc::new(assets.clone());
     let inline = {
         let assets = Arc::clone(&assets);
@@ -169,10 +227,24 @@ fn tags<L: Loader>(blade: EnvironmentBuilder<L>, assets: &Assets) -> Result<Envi
         .tag("inline", &[TypeDesc::String], inline)?
         .tag("directives::mixtag", &[TypeDesc::String], mixtag)?;
     ICONS.into_iter().try_fold(blade, |blade, (name, class, prefix)| {
+        #[cfg(feature = "icons")]
+        let icons = icons.clone();
         blade.tag(
             name,
             &[TypeDesc::String, optional_string()],
-            html(move |args| icon(name, class, prefix, args)),
+            html(move |args| {
+                let (key, extra_class) = icon_arguments(name, args)?;
+                #[cfg(feature = "icons")]
+                if let Some(icons) = &icons {
+                    let svg_prefix = if class == "fa" { "fas" } else { class };
+                    return svg_icon(icons, svg_prefix, &key, &extra_class);
+                }
+                Ok(format!(
+                    "<i class=\"{class} {prefix}-{} {}\"></i>",
+                    e(&key),
+                    e(&extra_class)
+                ))
+            }),
         )
     })
 }
@@ -316,7 +388,7 @@ pub(crate) fn window_name(name: &str) -> bool {
 
 /// PHP's `@fa('name', 'class')`: `<i class="fa fa-name class"></i>`. A missing class leaves the
 /// space before it, as in PHP.
-fn icon(name: &str, class: &str, prefix: &str, args: &[Value<'_>]) -> Result<String> {
+fn icon_arguments(name: &str, args: &[Value<'_>]) -> Result<(String, String)> {
     if args.len() > 2 {
         return Err(arity(name, "an icon name and an optional class", args.len()));
     }
@@ -324,11 +396,24 @@ fn icon(name: &str, class: &str, prefix: &str, args: &[Value<'_>]) -> Result<Str
         Some(value) => php::strval(value),
         None => Ok(String::new()),
     };
-    Ok(format!(
-        "<i class=\"{class} {prefix}-{} {}\"></i>",
-        e(&text(0)?),
-        e(&text(1)?)
-    ))
+    Ok((text(0)?, text(1)?))
+}
+
+#[cfg(feature = "icons")]
+fn svg_icon(icons: &Icons, prefix: &str, key: &str, class: &str) -> Result<String> {
+    let name = format!("{prefix}-{key}");
+    // Only render exact matches. Icons::svg on its own can substitute a configured fallback.
+    if key.is_empty() || !icons.has(&name) {
+        return Err(fault(format!("unknown or invalid icon {name:?}")));
+    }
+    let attributes = Attributes::new().decorative().set("focusable", "false");
+    let svg = icons
+        .svg(&name, &e(class), attributes)
+        .map_err(|error| fault(error.to_string()))?;
+    if svg.name() != key {
+        return Err(fault(format!("could not resolve icon {name:?}")));
+    }
+    Ok(svg.to_html())
 }
 
 /// The most `@dataAttributes` prints.
@@ -428,4 +513,25 @@ fn case(name: &str, args: DirectiveArgs<'_, '_>) -> Result<String> {
 /// Calls a built-in template function.
 fn call<'a>(name: &str, value: Value<'a>) -> Result<Value<'a>> {
     library::function(name, vec![Arg::Value(value)]).ok_or_else(|| fault(format!("{name} is unavailable")))?
+}
+
+#[cfg(all(test, feature = "icons"))]
+mod svg_tests {
+    use super::svg_icon;
+    use oxblade::error::ErrorKind;
+    use oxblade_icons::{IconSet, Icons};
+
+    #[test]
+    fn invalid_svg_source_returns_a_render_error() -> oxblade_icons::Result<()> {
+        let icons = Icons::builder()
+            .set(IconSet::from_static(
+                "solid",
+                "fas",
+                &[("check", "<div>check</div>")],
+            ))
+            .build()?;
+        let result = svg_icon(&icons, "fas", "check", "");
+        assert!(matches!(result, Err(error) if matches!(error.kind, ErrorKind::Render)));
+        Ok(())
+    }
 }

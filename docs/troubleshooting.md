@@ -56,7 +56,7 @@ In a Laravel for Rust application the provider takes the directory from the appl
 
 **Cause.** The path leaves the public directory, through `..` or a symbolic link.
 
-**Fix.** Serve the file from inside the public directory. `@inline` never reads outside it, where PHP's `include` did.
+**Fix.** Serve the file from inside the public directory.
 
 ## `@mix reads manifests inside the public directory only: …`
 

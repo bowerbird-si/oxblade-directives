@@ -1,6 +1,6 @@
 # Threat model
 
-This document describes the security boundaries, threats, and mitigations for `oxblade-directives` (`security_sensitive = true`). The package turns view data into HTML, writes JSON into `<script>` elements and reads files from the application's public directory. A mistake in any of the three is cross-site scripting or a file disclosure, where the PHP package it ports has both.
+This document describes the security boundaries, threats, and mitigations for `oxblade-directives` (`security_sensitive = true`). The package turns view data into HTML, writes JSON into `<script>` elements and reads files from the application's public directory. A mistake in any of these operations can lead to cross-site scripting or file disclosure.
 
 ## 1. Assets and sensitivity
 
@@ -17,6 +17,10 @@ This document describes the security boundaries, threats, and mitigations for `o
 4. **Files:** `@inline` reads one file under the public directory; `@mix` reads `mix-manifest.json` and `hot` from a directory under it.
 5. **Template source** passes through the precompiler before the engine sees it. It is a parser, and it must never panic, hang or turn text into a directive.
 
+6. **SVG assets and renderer defaults are trusted application configuration.** With `icons` enabled
+   and a registry configured, directive arguments can select a registered icon and add escaped class
+   text. The renderer's assets, attributes and lookup callbacks are application-owned.
+
 ## 3. Threats and mitigations
 
 ### T1. Cross-site scripting through printed view data
@@ -28,6 +32,17 @@ This document describes the security boundaries, threats, and mitigations for `o
   - `@window` writes JSON with `<` and `>` escaped, so no value can close the `<script>` element; the name must be a JavaScript identifier, and a `__proto__` key is written in brackets, so it stays an own property.
   - `@inline` percent-encodes the path it prints in its comment, so a path cannot end the comment or open markup.
   - Checked by the `escaping` conformance cases, the `window-*` cases, `data_attribute_name` and the `data_attributes` fuzz target.
+
+### Inline SVG injection and unintended icon selection
+
+- **Risk:** An attacker supplies a selector that would resolve outside the configured icon or a class
+  that attempts to add an attribute or element.
+- **Mitigation:** The registry validates selectors and the directives check for an exact match before
+  rendering. Missing matches fail with a render error. The directive encodes class text for the
+  fixed `class` attribute and only marks the registry's rendered SVG as HTML after a successful lookup.
+  The directive adds `aria-hidden="true"` and `focusable="false"` through the registry's attribute API.
+- **Application responsibility:** Register only trusted SVG markup and defaults. Lookups must be stable
+  across the exact-match check and rendering. The registry is not a sanitizer for uploaded SVGs.
 
 ### T2. File disclosure through `@inline`
 
@@ -67,7 +82,7 @@ This document describes the security boundaries, threats, and mitigations for `o
 
 - **Mitigation:**
   - `#![forbid(unsafe_code)]`, and `clippy::unwrap_used` and `clippy::expect_used` are denied in the library.
-  - Dependencies are oxblade, serde_json, `libc` on Unix for one open flag, and, behind the `laravel` feature, oxblade-laravel. No network calls, no telemetry, no environment reads. The `__private` hooks are behind a feature only the fuzz targets enable.
+  - Dependencies are oxblade, serde_json, `libc` on Unix for one open flag, and, behind the `laravel` feature, oxblade-laravel. The `icons` feature adds oxblade-icons. No network calls, no telemetry, no environment reads. The `__private` hooks are behind a feature only the fuzz targets enable.
   - `cargo-deny` (advisories, licences, bans, sources) runs in `scripts/kit ci` and in the kit's daily run.
 
 ## 4. Residual risks and non-goals

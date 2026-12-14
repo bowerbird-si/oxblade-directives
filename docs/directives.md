@@ -211,7 +211,28 @@ The icon directives print an `<i>` element for an icon font. The first argument 
 <i class="bi bi-at "></i>
 ```
 
-The icon font itself isn't part of the package: load it as before.
+Load the stylesheet and font for the icon sets you use.
+
+#### SVG icon prefixes
+
+With the [optional SVG registry](getting-started.md#inline-svg-icons) configured, the same
+directives render inline SVGs. Use these prefixes when registering sets in oxblade-icons.
+
+| Directive | Registry prefix | Example lookup |
+| --- | --- | --- |
+| `@fa`, `@fas` | `fas` | `fas-check` |
+| `@far` | `far` | `far-check` |
+| `@fab` | `fab` | `fab-github` |
+| `@fal` | `fal` | `fal-check` |
+| `@fad` | `fad` | `fad-check` |
+| `@bi` | `bi` | `bi-check` |
+| `@mdi` | `mdi` | `mdi-account` |
+| `@glyph` | `glyphicons` | `glyphicons-ok` |
+
+The second argument supplies extra CSS classes as escaped text. Each SVG is decorative
+with `aria-hidden="true"` and `focusable="false"`. Place an accessible label on the
+surrounding UI when the icon conveys meaning. These directives take only a name and a class.
+Missing or invalid names produce an oxblade render error even when the registry defines a fallback.
 
 ### `@dataAttributes`
 

@@ -6,6 +6,24 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
+### Added
+
+- Optional `icons` feature for rendering decorative inline SVGs through oxblade-icons 0.5.
+  Configure a registry with `register_with_icons` or Laravel application configuration.
+  The icon directives escape extra classes and report missing or invalid icons as render errors.
+
+### Changed
+
+- Package kit updated to v0.3.21.
+
+### Upgrade from 0.2
+
+Bump `oxblade-directives` to `"0.3"`. Existing registrations and templates keep their icon-font
+output. Enable `icons` and [configure a registry](docs/getting-started.md#inline-svg-icons) to
+switch the icon directives to inline SVGs.
+
 ## [0.2.0] - 2026-12-11
 
 Requires `oxblade` 0.6, `oxblade-laravel` 0.6, and `laravel-rust` 0.3 (was `oxblade` 0.5,
@@ -59,7 +77,7 @@ With the `laravel` feature, bump `laravel-rust` to `"0.3"`, `oxblade-laravel` to
 
 ### Differences from the PHP package
 
-- Printed values are HTML-escaped where PHP echoed them raw; trusted HTML passes as it is.
+- Plain values are HTML-escaped. Trusted HTML passes as it is.
 - `@instanceof` fails the render: Rust view data has no classes.
 - `@dump` and `@dd` are oxblade's own directives.
 - `@mix` reads its manifest and `hot` file from inside the public directory, where Laravel

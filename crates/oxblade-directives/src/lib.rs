@@ -34,6 +34,8 @@ mod precompiler;
 mod routes;
 
 pub use assets::Assets;
+#[cfg(feature = "icons")]
+pub use blade::register_with_icons;
 pub use blade::{register, register_with};
 #[cfg(feature = "laravel")]
 pub use laravel::BladeDirectivesServiceProvider;

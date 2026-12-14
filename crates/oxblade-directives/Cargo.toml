@@ -16,6 +16,7 @@ authors.workspace = true
 
 [features]
 default = []
+icons = ["dep:oxblade-icons"]
 laravel = ["dep:laravel-rust", "dep:oxblade-laravel"]
 # Hooks for the package's own fuzz targets; not part of the public API.
 __private = []
@@ -23,6 +24,7 @@ __private = []
 [dependencies]
 laravel-rust = { version = "0.3", default-features = false, optional = true }
 oxblade = "0.6"
+oxblade-icons = { version = "0.5", default-features = false, optional = true }
 oxblade-laravel = { version = "0.6", optional = true }
 serde_json = "1"
 

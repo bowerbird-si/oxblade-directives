@@ -18,7 +18,7 @@ tested against fixtures that PHP itself generates.
 ```toml
 [dependencies]
 oxblade = "0.6"
-oxblade-directives = "0.2"
+oxblade-directives = "0.3"
 serde_json = "1"
 ```
 
@@ -59,7 +59,7 @@ Blade provider:
 
 ```toml
 [dependencies]
-oxblade-directives = { version = "0.2", features = ["laravel"] }
+oxblade-directives = { version = "0.3", features = ["laravel"] }
 ```
 
 ```rust
@@ -74,6 +74,14 @@ providers.add(BladeServiceProvider::new(|_| BladeEngine::new()));
 Every view then has the directives below. `@mix` and `@inline` read the application's `public`
 directory. [Getting started](docs/getting-started.md) has the details and
 [the directives](docs/directives.md) each one with its output.
+
+## Inline SVG icons
+
+The icon directives render icon-font tags by default. To use inline SVGs, enable the
+`icons` feature and pass an [oxblade-icons](https://oss.bowerbird.si/oxblade-icons/) registry
+to `register_with_icons` or store it in the Laravel application configuration. The same
+`@fa('check', 'status-icon')` template then looks up `fas-check` and renders a decorative SVG.
+Follow the [setup guide](docs/getting-started.md#inline-svg-icons) for both environments.
 
 ## PHP parity
 
@@ -105,11 +113,10 @@ and the directives after it are compiled. The attributes of a component tag, as
 `<x-card :title="…">`, belong to the engine, which compiles no directive there: one spelled
 inside is data, where Blade would compile it.
 
-**Printed values are escaped.** PHP prints these raw: the second argument of the inline `@istrue`,
-`@isfalse`, `@isnull` and `@isnotnull`; icon names and classes; `@dataAttributes` values; the paths
-of `@style`, `@script` and `@mix`; the input of `@nl2br`; the output of `@snake`, `@kebab` and
-`@camel`. Here plain values are HTML-escaped, and only HTML the application marks as trusted
-(`oxblade::Html`) passes as is. A security fix: these values often come from request data.
+**Printed values are escaped.** This includes the second argument of the inline `@istrue`,
+`@isfalse`, `@isnull` and `@isnotnull`, font-mode icon names and classes, `@dataAttributes` values,
+asset URLs and the input of `@nl2br`. The inline echo passes through HTML the application marks
+as trusted (`oxblade::Html`).
 
 **Arguments are evaluated.** The PHP package reads the literal text between the parentheses, so
 `@fa($icon, 'x')` prints `fa fa-$icon x`, `@style(asset('…'))` prints the call as text and
@@ -134,25 +141,17 @@ in debug renders; `@dd` stops the render with an error.
 element or prints a `<link>`, so the conditional `style="…"` attribute of oxblade's own `@style` is
 no longer available. The PHP package replaces Laravel's `@style` the same way.
 
-**`@window` always writes a JSON value.** PHP prints a string or a boolean unquoted (`abc`, `1`),
-which is not JavaScript; here every value is JSON, with `true` and `false`. PHP also fails on an
-array with more than one element, because it splits the arguments on every comma; here the arguments
-are parsed as expressions. `<` and `>` are escaped as `\u003C` and `\u003E` so a value cannot close
-the `<script>` element, and the name must be a JavaScript identifier. An object with a `__proto__`
-key has that key written in brackets, `["__proto__"]`, so `__proto__` stays an own property
-instead of becoming the object's prototype.
+**`@window` always writes a JSON value.** The name must be a JavaScript identifier. The
+directive escapes `<` and `>` as `\u003C` and `\u003E` inside the script element and writes
+a `__proto__` key in brackets so `__proto__` stays an own property.
 
-**`@inline` reads any path inside the public directory.** PHP only accepts a string literal, prints
-nothing for other extensions than `.html`, `.css` and `.js`, and runs PHP code in the file. Here
-the path is an expression, the file must be a regular UTF-8 file of at most 32 MiB, other extensions
-and paths that leave the public directory fail the render, and the comment above the content names
-the path without PHP's quotes.
+**`@inline` reads text under the public directory.** The path is a Rust expression and must
+resolve to an `.html`, `.css` or `.js` file. The file must be regular UTF-8 text of at most
+32 MiB. The comment above the content contains the path.
 
-**`@mix` reads its manifest inside the public directory.** Laravel reads `mix-manifest.json` from
-whatever directory the second argument of `@mix` names, `..` included. Here that directory must be
-made of plain names, so only a manifest and a `hot` file of the public directory are read: regular
-files, the `hot` file UTF-8 text of at most 64 KiB and the manifest at most 4 MiB, with no entries
-unless it is UTF-8 JSON.
+**`@mix` reads its manifest inside the public directory.** The directory argument is made of
+plain names. Both inputs must be regular files. The `hot` file must be UTF-8 text of at most
+64 KiB, and the manifest must be UTF-8 JSON of at most 4 MiB.
 
 **The tag follows the entry.** PHP's `@mix` picks its tag by how the argument ends: `.css'` prints
 a `<link>`, `.js'` a `<script>`, so `@mix('/js/app.js', 'admin.css')` prints a `<link>` to a script.
@@ -173,11 +172,12 @@ counts what `json_decode()` returns, so an object or a variable fails.
 
 ## Installation and configuration
 
-One crate with one optional feature:
+Optional Cargo features are off by default.
 
 - Without features, `oxblade_directives::register(builder)?` puts the directives on any oxblade
   `EnvironmentBuilder`.
 - `laravel` adds `BladeDirectivesServiceProvider` for a Laravel for Rust application.
+- `icons` enables [optional inline SVG rendering](docs/getting-started.md#inline-svg-icons).
 
 It builds on oxblade 0.6 or newer.
 
@@ -198,7 +198,7 @@ and `''` match. `@haserror` reads the validation errors of the request. See the 
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-68 tests · 225 PHP fixtures · 7 fuzz targets (counted by `kit readme`)
+74 tests · 225 PHP fixtures · 7 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

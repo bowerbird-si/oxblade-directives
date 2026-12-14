@@ -15,6 +15,7 @@ The PHP package registers 46 directive names, from `@istrue` and `@routeis` to `
 | If you want to… | Read |
 | --- | --- |
 | Look up all 46 directives, their arguments and their HTML output | [Directives](directives.md) |
+| Configure icon directives to render inline SVGs | [Inline SVG icons](getting-started.md#inline-svg-icons) |
 | Review HTML escaping, public-directory confinement and trust boundaries | [Security](security.md) |
 
 ## Cookbook
