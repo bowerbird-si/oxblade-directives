@@ -25,7 +25,7 @@ This document describes the security boundaries, threats, and mitigations for `o
 
 ### T1. Cross-site scripting through printed view data
 
-- **Risk:** the PHP package interpolates these values into HTML and JavaScript as they are: `@dataAttributes` prints a key into an attribute name, `@window` puts a value inside a `<script>` element, the inline `@istrue` echoes its second argument raw.
+- **Risk:** Untrusted view data reaches HTML text, HTML attribute names (`@dataAttributes`), `<script>` blocks (`@window`), and HTML comments (`@inline`), where unescaped characters or unsafe identifiers could break out of context and inject markup or script.
 - **Mitigation:**
   - Every plain value goes through oxblade's `e()` before it reaches HTML; only a value the application marked as `oxblade::Html` passes unchanged.
   - `@dataAttributes` accepts a key only as an attribute name: non-empty, printable ASCII without a quote, `<`, `>`, `/`, `=`, `&`, a backtick or `*`. The value is escaped.
@@ -37,12 +37,13 @@ This document describes the security boundaries, threats, and mitigations for `o
 
 - **Risk:** An attacker supplies a selector that would resolve outside the configured icon or a class
   that attempts to add an attribute or element.
-- **Mitigation:** The registry validates selectors and the directives check for an exact match before
-  rendering. Missing matches fail with a render error. The directive encodes class text for the
-  fixed `class` attribute and only marks the registry's rendered SVG as HTML after a successful lookup.
-  The directive adds `aria-hidden="true"` and `focusable="false"` through the registry's attribute API.
-- **Application responsibility:** Register only trusted SVG markup and defaults. Lookups must be stable
-  across the exact-match check and rendering. The registry is not a sanitizer for uploaded SVGs.
+- **Mitigation:** The directives resolve the exact set prefix and icon key in a single call to
+  `Icons::svg_exact`, which validates the selector and skips set and global fallbacks. Missing or
+  invalid matches fail with a render error. The directive encodes class text for the fixed `class`
+  attribute and only marks the registry's rendered SVG as HTML after a successful lookup. The
+  directive adds `aria-hidden="true"` and `focusable="false"` through the registry's attribute API.
+- **Application responsibility:** Register only trusted SVG markup and defaults. The registry is
+  not a sanitizer for uploaded SVGs.
 
 ### T2. File disclosure through `@inline`
 
