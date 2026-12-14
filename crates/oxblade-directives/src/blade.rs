@@ -401,18 +401,18 @@ fn icon_arguments(name: &str, args: &[Value<'_>]) -> Result<(String, String)> {
 
 #[cfg(feature = "icons")]
 fn svg_icon(icons: &Icons, prefix: &str, key: &str, class: &str) -> Result<String> {
-    let name = format!("{prefix}-{key}");
-    // Only render exact matches. Icons::svg on its own can substitute a configured fallback.
-    if key.is_empty() || !icons.has(&name) {
-        return Err(fault(format!("unknown or invalid icon {name:?}")));
+    if key.is_empty() {
+        return Err(fault(format!("unknown or invalid icon \"{prefix}-\"")));
     }
     let attributes = Attributes::new().decorative().set("focusable", "false");
     let svg = icons
-        .svg(&name, &e(class), attributes)
-        .map_err(|error| fault(error.to_string()))?;
-    if svg.name() != key {
-        return Err(fault(format!("could not resolve icon {name:?}")));
-    }
+        .svg_exact(prefix, key, &e(class), attributes)
+        .map_err(|error| match error {
+            oxblade_icons::Error::NotFound(_) | oxblade_icons::Error::InvalidName(_) => {
+                fault(format!("unknown or invalid icon \"{prefix}-{key}\": {error}"))
+            }
+            other => fault(other.to_string()),
+        })?;
     Ok(svg.to_html())
 }
 

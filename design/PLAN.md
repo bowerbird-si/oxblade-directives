@@ -1,6 +1,6 @@
 # Design: port appstract/laravel-blade-directives 1.14.0 to oxblade
 
-Status: built as described, 6 December 2026. Linear: GIN-3473. Upstream commit
+Status: built as described, 6 December 2026. Upstream commit
 `22a9986e13d73951b0c64295a9bbc19d5aac443f` (MIT). The plan had a read-only review from Codex
 `gpt-6.2-sol` (xhigh); its findings are folded in and marked **review** below.
 

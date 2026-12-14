@@ -46,7 +46,7 @@ This document describes the security boundaries, threats, and mitigations for `o
 
 ### T2. File disclosure through `@inline`
 
-- **Risk:** PHP's `@inline` runs `include public_path($path)` with any literal: `../.env` prints a secret, and a `.php` file is executed.
+- **Risk:** Path traversal or unexpected file types in `@inline` (such as `../.env` or non-static files) could disclose secrets or inject unexpected content into the rendered HTML.
 - **Mitigation:**
   - The path may hold plain names only: no `..`, no root, no NUL byte.
   - The target is resolved with `canonicalize` and must stay under the resolved public directory, and the resolved file must have the extension. On Linux the open handle is resolved again through `/proc/self/fd`: its name must lie under the public directory and have the extension too, so a link swapped in after the checks is seen. On Unix a link at the path itself is not opened.
@@ -56,7 +56,7 @@ This document describes the security boundaries, threats, and mitigations for `o
 
 ### T3. Reading outside the public directory with `@mix`
 
-- **Risk:** Laravel reads the manifest from whatever directory the second argument names, `../config` included, and a `hot` file there decides the host every asset loads from.
+- **Risk:** An unconstrained manifest directory in `@mix` (such as `../config`) could read files outside the public directory or accept an untrusted `hot` file that redirects asset URLs.
 - **Mitigation:** the directory may hold plain names only, so only `mix-manifest.json` and `hot` of a directory of the public directory are read. A symbolic link inside the public directory is followed, as the web server that serves the directory follows it; what it reaches is published by the same server anyway. Both must be regular files: the `hot` file UTF-8 text of at most 64 KiB, the manifest of at most 4 MiB and with no entries unless it is UTF-8 JSON. Only a URL comes out, escaped into the attribute. Checked by `mix_reads_manifests_inside_the_public_directory_only`, `mix_reads_small_regular_files_and_follows_links` and the `mix` and `mix_files` fuzz targets.
 
 ### T4. Denial of service

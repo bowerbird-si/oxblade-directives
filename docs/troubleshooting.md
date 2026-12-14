@@ -98,7 +98,7 @@ In a Laravel for Rust application the provider takes the directory from the appl
 
 **Cause.** A key of the map contains a quote, `<`, `>`, `=`, `/` or another character that doesn't belong in an attribute name.
 
-**Fix.** Use keys made of letters, digits, `-`, `_`, `:` and `.`. PHP printed the key as it was, which let a bad key end the attribute.
+**Fix.** Use keys made of letters, digits, `-`, `_`, `:` and `.`. Keys are validated so they stay valid HTML `data-*` attribute names.
 
 ## `@routeis` prints nothing
 

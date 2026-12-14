@@ -111,6 +111,35 @@ mod svg {
     }
 
     #[test]
+    fn overlapping_prefixes_resolve_exact_directive_set() -> oxblade::error::Result<()> {
+        let icons = Arc::new(
+            Icons::builder()
+                .set(IconSet::from_static(
+                    "fa-solid",
+                    "fas",
+                    &[("circle-check", r#"<svg><circle/></svg>"#)],
+                ))
+                .set(IconSet::from_static(
+                    "fa-solid-circle",
+                    "fas-circle",
+                    &[("check", r#"<svg><rect/></svg>"#)],
+                ))
+                .build()
+                .unwrap(),
+        );
+        let blade =
+            register_with_icons(Environment::builder(MemoryLoader::new()), &Assets::new(), icons)?.build();
+        for template in ["@fa('circle-check')", "@fas('circle-check')"] {
+            assert_eq!(
+                blade.render_str(template, Default::default())?,
+                r#"<svg aria-hidden="true" focusable="false"><circle/></svg>"#,
+                "{template}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
     fn invalid_and_missing_names_fail_even_with_fallbacks() -> oxblade::error::Result<()> {
         let blade =
             register_with_icons(Environment::builder(MemoryLoader::new()), &Assets::new(), icons())?.build();

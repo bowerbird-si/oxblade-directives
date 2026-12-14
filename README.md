@@ -198,7 +198,7 @@ and `''` match. `@haserror` reads the validation errors of the request. See the 
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-74 tests · 225 PHP fixtures · 7 fuzz targets (counted by `kit readme`)
+75 tests · 225 PHP fixtures · 7 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

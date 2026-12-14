@@ -53,7 +53,7 @@ id = "directive.istrue.inline-echo"
 upstream = "@istrue($v, 'Echo this')"
 status = "diverged"
 core = true
-reason = "The second argument is HTML-escaped unless it is HTML the application marked as trusted; PHP echoes it raw. A security fix: the value often comes from request data."
+reason = "The second argument is HTML-escaped unless it is marked as trusted HTML."
 tests = [
   "crates/oxblade-directives/tests/conformance.rs::conditions_match_php",
   "conformance/cases/conditions.json#istrue-inline-true",
@@ -77,7 +77,7 @@ id = "directive.isfalse.inline-echo"
 upstream = "@isfalse($v, 'Echo this')"
 status = "diverged"
 core = true
-reason = "The second argument is HTML-escaped unless it is trusted HTML; PHP echoes it raw. A security fix, as for the inline `@istrue`."
+reason = "The second argument is HTML-escaped unless it is marked as trusted HTML."
 tests = [
   "crates/oxblade-directives/tests/conformance.rs::conditions_match_php",
   "crates/oxblade-directives/src/conditions.rs::the_inline_form_echoes_only_when_the_condition_holds",
@@ -101,7 +101,7 @@ id = "directive.isnull.inline-echo"
 upstream = "@isnull($v, 'Echo this')"
 status = "diverged"
 core = true
-reason = "The second argument is HTML-escaped unless it is trusted HTML; PHP echoes it raw. A security fix, as for the inline `@istrue`."
+reason = "The second argument is HTML-escaped unless it is marked as trusted HTML."
 tests = [
   "crates/oxblade-directives/tests/conformance.rs::conditions_match_php",
   "crates/oxblade-directives/src/conditions.rs::the_inline_form_echoes_only_when_the_condition_holds",
@@ -125,7 +125,7 @@ id = "directive.isnotnull.inline-echo"
 upstream = "@isnotnull($v, 'Echo this')"
 status = "diverged"
 core = true
-reason = "The second argument is HTML-escaped unless it is trusted HTML; PHP echoes it raw. A security fix, as for the inline `@istrue`."
+reason = "The second argument is HTML-escaped unless it is marked as trusted HTML."
 tests = [
   "crates/oxblade-directives/tests/conformance.rs::conditions_match_php",
   "crates/oxblade-directives/src/conditions.rs::the_inline_form_echoes_only_when_the_condition_holds",
@@ -162,7 +162,7 @@ tests = [
 id = "directive.mix.tag"
 upstream = "@mix('…/app.css') prints a link, @mix('…/app.js') a script tag, by how the argument ends"
 status = "diverged"
-reason = "The tag follows the entry's path: @mix('/js/app.js', 'admin.css') prints a script tag, where PHP prints a link to a script because the whole expression ends in .css'."
+reason = "The tag follows the resolved entry path rather than the whole argument list: `@mix('/js/app.js', 'admin.css')` emits a `<script>` tag."
 tests = [
   "crates/oxblade-directives/tests/conformance.rs::html_directives_match_php",
   "crates/oxblade-directives/src/assets.rs::mix_tag_prints_the_tag_of_the_entry_s_type",
@@ -197,7 +197,7 @@ id = "directive.window"
 upstream = "@window('name', ['key' => 'value'])"
 status = "diverged"
 core = true
-reason = "Every value is written as JSON, where PHP prints a string or a boolean unquoted; a map with several entries works, where PHP fails to parse it; `<` and `>` are escaped so a value cannot close the script element; and an object with a `__proto__` key has that key written in brackets, so it stays an own property."
+reason = "Every value is serialized as JSON with `<` and `>` escaped for safe `<script>` embedding, multi-entry maps are supported, and objects with a `__proto__` key emit that key in brackets so it remains an own property."
 tests = [
   "crates/oxblade-directives/tests/conformance.rs::html_directives_match_php",
   "conformance/cases/html.json#window-array",
@@ -211,7 +211,7 @@ id = "directive.inline"
 upstream = "@inline('/js/manifest.js')"
 status = "diverged"
 core = true
-reason = "The comment above the content names the path without PHP's quotes, so the output differs by those two characters. The path may also be an expression and must stay inside the public directory, the file must be a regular UTF-8 file of at most 32 MiB, and other extensions fail the render; PHP needs a literal, prints nothing for other extensions and runs PHP code in the file. On systems other than Linux a symbolic link swapped in between the path check and the open is not seen."
+reason = "The comment above the content names the unquoted path, the path may be an expression and must stay inside the public directory, the file must be a regular UTF-8 `.html`, `.css`, or `.js` file of at most 32 MiB, and other extensions fail the render. On non-Linux systems a symbolic link swapped between path check and open is not re-checked through `/proc/self/fd`."
 tests = [
   "crates/oxblade-directives/tests/conformance.rs::html_directives_match_php",
   "crates/oxblade-directives/src/assets.rs::inline_wraps_the_file_for_its_type",
@@ -457,7 +457,7 @@ tests = [
 id = "directive.in-echo"
 upstream = "a directive spelled inside an echo, in the arguments of another directive or in the attributes of a component tag"
 status = "diverged"
-reason = "Blade compiles the directive it finds there: {{ \"@haserror('email')\" }} prints the PHP source it compiled the directive to, and with single quotes around it Blade leaves every directive after it as text. Here the text prints as written and the directives after it are compiled. The attributes of a component tag are the engine's to read: as in oxblade without this package, a directive spelled there is data, where Blade would compile it."
+reason = "Directives spelled inside echo strings, directive arguments, or component attributes are treated as data rather than compiled, and subsequent directives in the template continue to compile normally."
 tests = [
   "crates/oxblade-directives/src/precompiler.rs::a_spelling_inside_an_echo_or_a_directive_s_arguments_is_never_taken",
   "crates/oxblade-directives/src/precompiler.rs::a_component_tag_s_attributes_are_the_engine_s",
