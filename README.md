@@ -17,8 +17,8 @@ tested against fixtures that PHP itself generates.
 
 ```toml
 [dependencies]
-oxblade = "0.6"
-oxblade-directives = "0.3"
+oxblade = "0.7"
+oxblade-directives = "0.4"
 serde_json = "1"
 ```
 
@@ -59,7 +59,7 @@ Blade provider:
 
 ```toml
 [dependencies]
-oxblade-directives = { version = "0.3", features = ["laravel"] }
+oxblade-directives = { version = "0.4", features = ["laravel"] }
 ```
 
 ```rust
@@ -179,7 +179,7 @@ Optional Cargo features are off by default.
 - `laravel` adds `BladeDirectivesServiceProvider` for a Laravel for Rust application.
 - `icons` enables [optional inline SVG rendering](docs/getting-started.md#inline-svg-icons).
 
-It builds on oxblade 0.6 or newer.
+It builds on oxblade 0.7 or newer.
 
 `@mix` and `@inline` need the public directory: the provider takes it from the application, and
 `register_with(builder, &Assets::new().public_dir("public"))` sets it for a standalone environment.
@@ -194,7 +194,7 @@ and `''` match. `@haserror` reads the validation errors of the request. See the 
 <!-- kit:compatibility -->
 | Crate | Framework | Lowest supported | Latest tested | MSRV |
 | --- | --- | --- | --- | --- |
-| `oxblade-directives` | `laravel-rust` 0.3 | 0.3.0 | 0.3.0 | 1.99 |
+| `oxblade-directives` | `laravel-rust` 0.4 | 0.4.0 | 0.4.0 | 1.99 |
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->

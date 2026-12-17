@@ -6,7 +6,7 @@ Add the crate:
 
 ```toml
 [dependencies]
-oxblade-directives = "0.3"
+oxblade-directives = "0.4"
 ```
 
 ## Directives on their own
@@ -36,7 +36,7 @@ Enable the `laravel` feature and add the package's provider next to the Blade pr
 
 ```toml
 [dependencies]
-oxblade-directives = { version = "0.3", features = ["laravel"] }
+oxblade-directives = { version = "0.4", features = ["laravel"] }
 ```
 
 ```rust
@@ -67,8 +67,8 @@ The icon directives render icon-font tags by default. To opt into inline SVGs, e
 
 ```toml
 [dependencies]
-oxblade = "0.6"
-oxblade-directives = { version = "0.3", features = ["icons"] }
+oxblade = "0.7"
+oxblade-directives = { version = "0.4", features = ["icons"] }
 oxblade-icons = { version = "0.5", default-features = false }
 ```
 
