@@ -1,7 +1,7 @@
 # oxblade-directives
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/oxblade-directives/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/oxblade-directives/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![crates.io](https://img.shields.io/crates/v/oxblade-directives?style=flat&logo=rust&label=crates.io)](https://crates.io/crates/oxblade-directives) [![docs.rs](https://img.shields.io/docsrs/oxblade-directives?style=flat&logo=docsdotrs&label=docs.rs)](https://docs.rs/oxblade-directives) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20225%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/oxblade-directives/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/oxblade-directives/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![crates.io](https://img.shields.io/crates/v/oxblade-directives?style=flat&logo=rust&label=crates.io)](https://crates.io/crates/oxblade-directives) [![docs.rs](https://img.shields.io/docsrs/oxblade-directives?style=flat&logo=docsdotrs&label=docs.rs)](https://docs.rs/oxblade-directives) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20225%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE) [![Discord](https://img.shields.io/badge/community-Discord-5865F2?style=flat&logo=discord)](https://bowerbird.si/community)
 <!-- /kit:badges -->
 
 Rust port of [`appstract/laravel-blade-directives`](https://github.com/appstract/laravel-blade-directives): handy extra Blade directives for oxblade and Laravel for Rust. Community package, not affiliated with Laravel.
@@ -17,8 +17,8 @@ tested against fixtures that PHP itself generates.
 
 ```toml
 [dependencies]
-oxblade = "0.7"
-oxblade-directives = "0.4"
+oxblade = "0.8"
+oxblade-directives = "0.5"
 serde_json = "1"
 ```
 
@@ -59,7 +59,7 @@ Blade provider:
 
 ```toml
 [dependencies]
-oxblade-directives = { version = "0.4", features = ["laravel"] }
+oxblade-directives = { version = "0.5", features = ["laravel"] }
 ```
 
 ```rust
@@ -179,7 +179,7 @@ Optional Cargo features are off by default.
 - `laravel` adds `BladeDirectivesServiceProvider` for a Laravel for Rust application.
 - `icons` enables [optional inline SVG rendering](docs/getting-started.md#inline-svg-icons).
 
-It builds on oxblade 0.7 or newer.
+It builds on oxblade 0.8 or newer.
 
 `@mix` and `@inline` need the public directory: the provider takes it from the application, and
 `register_with(builder, &Assets::new().public_dir("public"))` sets it for a standalone environment.
@@ -194,7 +194,7 @@ and `''` match. `@haserror` reads the validation errors of the request. See the 
 <!-- kit:compatibility -->
 | Crate | Framework | Lowest supported | Latest tested | MSRV |
 | --- | --- | --- | --- | --- |
-| `oxblade-directives` | `laravel-rust` 0.4 | 0.4.0 | 0.4.0 | 1.99 |
+| `oxblade-directives` | `laravel-rust` 0.5 | 0.5.0 | 0.5.0 | 1.99 |
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->

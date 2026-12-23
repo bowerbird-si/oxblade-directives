@@ -6,6 +6,45 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
+Requires `oxblade` 0.8 (was 0.7), `laravel-rust` 0.5 (was 0.4) and, with the `icons` feature, `oxblade-icons` 0.7 (was 0.6).
+
+### Changed
+
+- **Breaking:** requires `oxblade` 0.8 (was 0.7) and `laravel-rust` 0.5 (was 0.4).
+- **Breaking:** the `icons` feature requires `oxblade-icons` 0.7 (was 0.6), which uses `oxblade` 0.8 and `oxblade-laravel` 0.8.
+
+### Added
+
+- A Discord community badge, a "Questions and help" contact in the issue chooser and `SUPPORT.md`.
+
+### Fixed
+
+- The install commands and requirement lines in the README and the guides name the current versions.
+
+### Migration from 0.4
+
+Update your dependencies in `Cargo.toml`. With the `icons` feature, update `oxblade-icons` to `"0.7"` as well.
+
+Before:
+
+```toml
+[dependencies]
+oxblade = "0.7"
+laravel-rust = "0.4"
+oxblade-directives = "0.4"
+```
+
+After:
+
+```toml
+[dependencies]
+oxblade = "0.8"
+laravel-rust = "0.5"
+oxblade-directives = "0.5"
+```
+
 ## [0.4.0] - 2026-12-17
 
 Requires `oxblade` 0.7 (was 0.6) and `laravel-rust` 0.4 (was 0.3).
